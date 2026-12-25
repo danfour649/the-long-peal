@@ -7,7 +7,7 @@ const foundrySrc = document.getElementById("foundry").textContent;
 { const el = document.createElement("script"); el.textContent = foundrySrc; document.head.appendChild(el); }
 const RATE = HandbellFoundry.RATE;
 const bellsEl = document.getElementById("bells"), bellEls = {};
-/* The ringers in the picture are the bells to look at and tap. These buttons are the
+/* Each pictured instrument plays a group of pitches. These buttons are the
    same thirty-seven bells one by one, for screen readers and the keyboard: a single tab
    stop, with the arrow keys moving along the row, which shows itself while in use. */
 for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
@@ -190,10 +190,10 @@ const cardsEl = $("cards");
 const glide = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 SONGS.forEach((s, i) => {
   const c = document.createElement("div"); c.className = "card"; c.id = "card" + i;
-  c.innerHTML = `<button class="chip" type="button">${i + 1}. ${s.title} <small></small></button>`;
+  c.innerHTML = `<button class="chip" type="button"><span>${String(i + 1).padStart(2, "0")}</span>${s.title} <small></small></button>`;
   c.querySelector("button").addEventListener("click", () => {
     startSong(i, false);
-    // Picked from further down the page: bring the ringers back into view.
+    // Picked from further down the page: bring the bells back into view.
     const box = $("scene").getBoundingClientRect();
     if (box.top < -box.height / 3) $("scene").scrollIntoView({ block: "center", behavior: glide() });
   });

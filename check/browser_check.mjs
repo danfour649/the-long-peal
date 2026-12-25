@@ -87,17 +87,36 @@ try {
   await waitFor(`document.getElementById('nowline')?.textContent.includes('tuned and waiting')`);
   if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
-  if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 7) failures.push("expected 7 ringers");
+  if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 7) failures.push("expected seven playable instruments");
   if (await evalJs("!!document.querySelector('#parlour .tree')") !== true) failures.push("christmas tree missing");
   if (await evalJs("document.querySelectorAll('#parlour .bulb').length") !== 37) failures.push("expected a light on the tree for each bell");
   if (await evalJs("document.querySelector('#bells').getBoundingClientRect().width > 2")) failures.push("bell buttons show while nobody is using them");
   if (await evalJs("document.querySelectorAll('#bells .bell[tabindex=\"0\"]').length") !== 1) failures.push("the bell buttons should be a single tab stop");
 
+  // A tappable SVG alone is insufficient. Check for painted brass under
+  // each target, including after the two-row layout changes on rotation.
+  await evalJs(`window.bellsVisible = () => {
+    const canvas = document.querySelector("#scene canvas");
+    const rect = canvas.getBoundingClientRect();
+    const context = canvas.getContext("2d");
+    return Array.from(document.querySelectorAll(".ringer .hit")).every(hit => {
+      const box = hit.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height * .69;
+      const [r,g,b,a] = context.getImageData((x-rect.left)*canvas.width/rect.width,
+        (y-rect.top)*canvas.height/rect.height,1,1).data;
+      return a > 230 && r > 45 && document.elementFromPoint(x,y) === hit;
+    });
+  }; true`);
+  await waitFor("bellsVisible()");
+
   // Phones upright (with the browser's bars showing) and on their side, tablets, computers.
   for (const [width, height] of [[320, 568], [390, 664], [412, 800], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
     const at = width + "x" + height;
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Math.min(width, height) < 768 });
-    await sleep(120);   // the room is redrawn to its new frame
+    await waitFor(`innerWidth === ${width} && innerHeight === ${height} &&
+      $("parlour").viewBox.baseVal.width === $("parlour").clientWidth &&
+      $("parlour").viewBox.baseVal.height === $("parlour").clientHeight`);
+    if (!await evalJs("bellsVisible()")) failures.push("missing or obscured bell at " + at);
     const layout = await evalJs(`({
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
       concert: document.getElementById("concert").getBoundingClientRect().height,
@@ -167,7 +186,7 @@ try {
   if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after pause");
   await evalJs("bellEls.C6.click()");
   await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
-  // The picture answers too: the last ringer rings it, and the highest light on the tree glows.
+  // The picture answers too: the smallest bell swings, and the highest light on the tree glows.
   await evalJs("bellEls.C6.click()");
   await waitFor("document.querySelectorAll('.ringer')[6].classList.contains('rung') && document.querySelectorAll('.bulb')[36].firstElementChild.getAttribute('r') > 12");
   await evalJs("document.querySelector('.ringer').dispatchEvent(new MouseEvent('click'))");
