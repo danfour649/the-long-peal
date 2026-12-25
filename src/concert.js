@@ -7,15 +7,17 @@ const foundrySrc = document.getElementById("foundry").textContent;
 { const el = document.createElement("script"); el.textContent = foundrySrc; document.head.appendChild(el); }
 const RATE = HandbellFoundry.RATE;
 const bellsEl = document.getElementById("bells"), bellEls = {};
+Choir.mount(document.getElementById("scene"));
 for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
-  const name = Arranger.name(m), size = 58 - ((m - HandbellFoundry.LOW) * 1.0);
+  const name = Arranger.name(m);
   const b = document.createElement("button");
   b.type = "button"; b.className = "bell"; b.title = "Ring the " + name + " handbell";
   b.setAttribute("aria-label", "Ring the " + name + " handbell");
-  b.innerHTML = `<svg viewBox="0 0 60 64" style="height:${Math.max(30, size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
+  b.textContent = name;
   b.addEventListener("click", () => { ensureCtx(); whenCast(() => tap(name)); });
   bellsEl.appendChild(b); bellEls[name] = b;
 }
+window.ringTappedBell = name => { ensureCtx(); whenCast(() => tap(name)); };
 const flashTimers = new Map();
 function flash(...names) {
   const els = names.map(name => bellEls[name]);
@@ -24,6 +26,7 @@ function flash(...names) {
   names.forEach((name, i) => {
     clearTimeout(flashTimers.get(name));
     els[i].classList.add("rung");
+    Choir.ring(name);
     flashTimers.set(name, setTimeout(() => {
       els[i].classList.remove("rung");
       flashTimers.delete(name);
@@ -89,7 +92,7 @@ function resampleHall(channels, to) {
 function ensureCtx() {
   if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
   if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* not supported */ }
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "balanced" });
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
   master = node("Gain", { gain: 0.9 });
   dry = node("Gain", { gain: 0.8 });
   const hp = node("BiquadFilter", { type: "highpass", frequency: 70, Q: 0.6 });
@@ -171,7 +174,7 @@ const $ = id => document.getElementById(id);
 const cardsEl = $("cards");
 SONGS.forEach((s, i) => {
   const c = document.createElement("div"); c.className = "card"; c.id = "card" + i;
-  c.innerHTML = `<h3>${i + 1}. ${s.title}</h3><p class="meta">${s.by}<br>${s.year}<span></span></p><p class="pd">${s.pd}</p><button class="btn play" type="button">Ring this carol</button>`;
+  c.innerHTML = `<button class="chip" type="button">${i + 1}. ${s.title}</button><p class="meta" hidden>${s.by}<br>${s.year}<span></span></p><p class="pd" hidden>${s.pd}</p>`;
   c.querySelector("button").addEventListener("click", () => startSong(i, false));
   cardsEl.appendChild(c);
   setTimeout(() => {
@@ -218,6 +221,7 @@ function silence(ringOut = false) {
     bellEls[name].classList.remove("rung");
   }
   flashTimers.clear();
+  Choir.hush();
 }
 
 function startSong(i, inConcert, ringOut = false) {
@@ -334,3 +338,61 @@ $("nowline").textContent = "Tuning the bells…";
 whenCast(() => {
   if (!pendingStart && $("nowline").textContent === "Tuning the bells…") $("nowline").textContent = "The bells are tuned and waiting.";
 });
+
+/* Android Chrome starves a live AudioContext when the tab is backgrounded,
+   which crackles as the bells die away. Fade, hush the booked voices, then
+   suspend; on return, resume from the frozen concert position. */
+let heldByPage = false, resumeAfterHold = false, fadeTimer = 0;
+function pageHidden() {
+  return document.hidden || document.visibilityState === "hidden";
+}
+function fadeMaster(to, seconds) {
+  if (!ctx || !master) return;
+  const t = ctx.currentTime, from = Math.max(0.0001, master.gain.value);
+  master.gain.cancelScheduledValues(t);
+  master.gain.setValueAtTime(from, t);
+  master.gain.exponentialRampToValueAtTime(Math.max(0.0001, to), t + seconds);
+}
+function holdForBackground() {
+  if (!ctx || heldByPage) return;
+  heldByPage = true;
+  resumeAfterHold = playing && !paused;
+  if (resumeAfterHold) {
+    frozen = songTime();
+    paused = true;
+    silence();
+  } else {
+    for (const voice of [...voices]) damp(voice, ctx.currentTime);
+    voices.clear();
+    taps.clear();
+    Choir.hush();
+  }
+  fadeMaster(0, 0.05);
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => {
+    if (pageHidden() && ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+  }, 70);
+}
+function releaseFromBackground() {
+  if (!ctx || !heldByPage) return;
+  heldByPage = false;
+  clearTimeout(fadeTimer);
+  const wake = () => {
+    fadeMaster(0.9, 0.08);
+    if (resumeAfterHold && playing) {
+      resumeAfterHold = false;
+      playFrom(frozen);
+    } else resumeAfterHold = false;
+  };
+  if (ctx.state === "running") wake();
+  else ctx.resume().then(wake).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { pageHidden() ? holdForBackground() : releaseFromBackground(); });
+window.addEventListener("pagehide", holdForBackground);
+window.addEventListener("pageshow", releaseFromBackground);
+window.addEventListener("freeze", holdForBackground);
+if (window.AudioContext || window.webkitAudioContext) {
+  document.addEventListener("visibilitychange", () => {
+    if (!pageHidden() && ctx && ctx.state !== "running" && !heldByPage) ctx.resume().catch(() => {});
+  });
+}

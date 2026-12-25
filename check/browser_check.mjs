@@ -87,20 +87,30 @@ try {
   await waitFor(`document.getElementById('nowline')?.textContent.includes('tuned and waiting')`);
   if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
+  if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 7) failures.push("expected 7 ringers");
+  if (await evalJs("!!document.querySelector('#parlour .tree')") !== true) failures.push("christmas tree missing");
+  if (await evalJs("document.body.innerText.includes('Choir of Thirty-Seven') && document.querySelector('#bells').getBoundingClientRect().width > 2")) failures.push("bell chart still visible");
 
   for (const width of [320, 390, 768, 1024, 1440]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 768 });
     const layout = await evalJs(`({
-      overflow: document.body.scrollWidth > innerWidth,
-      target: Math.min(...Array.from(document.querySelectorAll(".bell"), b => b.getBoundingClientRect().width))
+      overflow: document.documentElement.scrollWidth > innerWidth + 1,
+      concert: document.getElementById("concert").getBoundingClientRect().height,
+      chip: Math.min(...Array.from(document.querySelectorAll(".chip"), b => b.getBoundingClientRect().height)),
+      scene: document.getElementById("parlour").getBoundingClientRect().width,
+      notesTop: document.getElementById("notes").getBoundingClientRect().top,
+      sceneBottom: document.getElementById("scene").getBoundingClientRect().bottom,
+      view: innerHeight
     })`);
-    if (layout.overflow || layout.target < (width < 768 ? 36 : 24)) failures.push("bell layout at " + width + "px: " + JSON.stringify(layout));
+    if (layout.overflow || layout.concert < 44 || layout.chip < 44 || layout.scene < Math.min(width - 48, 640)) failures.push("layout at " + width + "px: " + JSON.stringify(layout));
+    if (layout.notesTop + 40 < layout.sceneBottom) failures.push("notes are not below the animation at " + width + "px");
+    if (width <= 390 && layout.notesTop < layout.view * 0.78) failures.push("about copy is not below the fold on a phone at " + width + "px: " + layout.notesTop);
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride");
 
-  const origins = await evalJs(`Array.from(document.querySelectorAll("#hero a"), a => a.href)`);
+  const origins = await evalJs(`Array.from(document.querySelectorAll("a"), a => a.href)`);
   for (const link of ["https://willh258-stack.github.io/the-long-peal/", "https://github.com/willh258-stack/the-long-peal"]) {
-    if (!origins.includes(link)) failures.push("hero does not link to " + link);
+    if (!origins.includes(link)) failures.push("page does not link to " + link);
   }
 
   // The music itself is checked in score_check.mjs; here, that the page can ring it.
@@ -141,9 +151,9 @@ try {
 
   const frozenAt = await evalJs(`($("pause").click(), songTime())`);
   if (frozenAt < 0.5) failures.push("pause lost the playback position");
-  if (await evalJs("voices.size || !!document.querySelector('.rung')")) failures.push("bells still ringing after pause");
+  if (await evalJs("voices.size || !!document.querySelector('.bell.rung')")) failures.push("bells still ringing after pause");
   await sleep(2600);   // the hall takes a moment to fall silent
-  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after pause");
+  if (await evalJs("hasSound() || !!document.querySelector('.bell.rung')")) failures.push("strikes continued after pause");
   await evalJs("bellEls.C6.click()");
   await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
   await sleep(500);
@@ -152,13 +162,13 @@ try {
   if (paused !== "Resume") failures.push("pause did not switch to Resume");
   const resumedAt = await evalJs(`($("pause").click(), songTime())`);
   if (Math.abs(resumedAt - frozenAt) > 0.1) failures.push("resume skipped or repeated notes");
-  await waitFor(`songTime() > ${frozenAt + 0.4} && !!document.querySelector('.rung:not([title*="C6"])')`);
+  await waitFor(`songTime() > ${frozenAt + 0.4} && (!!document.querySelector('.rung:not([title*="C6"])') || !!document.querySelector('.ringer.rung'))`);
   const resumed = await evalJs(`({ pause: document.getElementById('pause').textContent, now: document.getElementById('nowline').textContent })`);
   if (resumed.pause !== "Pause") failures.push("resume did not restore Pause");
 
   await evalJs(`document.getElementById('stop').click()`);
   await sleep(2600);
-  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after stop");
+  if (await evalJs("hasSound() || !!document.querySelector('.bell.rung')")) failures.push("strikes continued after stop");
   const stopped = await evalJs(`({
     now: document.getElementById('nowline').textContent,
     concertHidden: document.getElementById('concert').hidden,
@@ -176,6 +186,31 @@ try {
   if (!silent.lyric.toLowerCase().includes("silent night")) failures.push("Silent Night lyric missing: " + silent.lyric);
 
   await waitFor("$('lyric').textContent === SONGS[7].order[2][1]");
+
+  // Backgrounding must hush the choir instead of letting a starved context crackle.
+  const held = await evalJs(`(() => {
+    const before = songTime();
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    return { before, paused, voices: voices.size, gain: master.gain.value };
+  })()`);
+  await sleep(180);
+  const hidden = await evalJs(`({ state: ctx.state, gain: master.gain.value, voices: voices.size, time: songTime() })`);
+  if (hidden.voices) failures.push("voices still booked while the page is hidden");
+  if (hidden.gain > 0.05) failures.push("master did not fade out when hidden: " + hidden.gain);
+  await sleep(400);
+  const stillHeld = await evalJs("songTime()");
+  if (Math.abs(stillHeld - held.before) > 0.15) failures.push("concert kept advancing while hidden");
+  await evalJs(`(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  })()`);
+  await waitFor(`ctx.state === "running" && songTime() > ${held.before + 0.25} && hasSound()`);
+  const back = await evalJs(`({ time: songTime(), gain: master.gain.value, paused })`);
+  if (back.paused) failures.push("concert stayed paused after returning to the tab");
+  if (back.time + 0.05 < held.before) failures.push("returning to the tab jumped the concert backwards");
 
   // Strikes are booked a few seconds at a time, and the next batch must be booked by
   // the audio clock before the last one runs out.

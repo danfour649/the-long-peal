@@ -3,156 +3,146 @@
 <head>
 <meta charset="utf-8">
 <title>The Christmas Handbells — A Handbell Orchestra of Old Carols</title>
-<meta name="description" content="A handbell orchestra that performs actual Christmas songs — Silent Night, Joy to the World, Deck the Halls and more — all traditional or 19th-century carols in the public domain. No licence needed. Forked from The Long Peal.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%237a1f2b'/%3E%3Cpath d='M28 9h8v4c7 1 10 6 10 14 1 10 3 14 9 19v4H9v-4c6-5 8-9 9-19 0-8 3-13 10-14z' fill='%23f5c04a'/%3E%3Ccircle cx='32' cy='51' r='5' fill='%23fbe8c3'/%3E%3C/svg%3E">
-<meta name="theme-color" content="#141b3d">
+<meta name="description" content="A handbell choir performs old Christmas carols around a parlour tree. Ten public-domain songs, synthesised live in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238f1d2c'/%3E%3Cpath d='M28 9h8v4c7 1 10 6 10 14 1 10 3 14 9 19v4H9v-4c6-5 8-9 9-19 0-8 3-13 10-14z' fill='%23f0c14a'/%3E%3Ccircle cx='32' cy='51' r='5' fill='%23f6efe0'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#1d4a32">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="canonical" href="https://christmas-handbells.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://christmas-handbells.vercel.app/">
 <meta property="og:title" content="The Christmas Handbells">
-<meta property="og:description" content="A handbell orchestra performs actual Christmas songs — every one an old, public-domain carol. No licence needed.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:description" content="A handbell choir performs old, public-domain Christmas carols around a parlour tree.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /*FONTS*/
-:root{color-scheme:dark;--ink:#f3ead2;--paper:#141b3d;--deep:#0d1230;--red:#c92b3b;--berry:#7a1f2b;--gold:#f5c04a;--gold2:#ffd36e;--cream:#fbe8c3;--muted:#b9c0e8;--line:#ffffff2b}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--deep);color:var(--ink);font:18px/1.55 Radley,Georgia,serif;overflow-x:clip}
-h1,h2,h3{font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
-h2{font-size:clamp(30px,4.2vw,48px)}h3{font-size:24px}
-p{margin:0;max-width:64ch}
-a{color:var(--gold2);text-underline-offset:3px}
-button{font:inherit;color:inherit;cursor:pointer}
-.btn{min-height:48px;padding:6px 22px;border:2px solid currentColor;border-radius:3px;background:none}
-.btn:hover:not(:disabled){background:#ffffff1f}.btn:disabled{opacity:.35;cursor:default}
-.btn.main{border-color:transparent;background:var(--gold);color:#17183b;font-size:20px}
-.btn.main:hover{background:var(--gold2)}
-:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.band{padding:clamp(40px,6vw,76px) max(5vw,16px)}.in{max-width:1180px;margin:auto;display:grid;gap:26px}
-[hidden]{display:none!important}
-#hero{position:relative;background:radial-gradient(1100px 500px at 70% -10%,#2c3a8f 0%,transparent 60%),linear-gradient(#1a2350,#141b3d 70%);padding:clamp(36px,6vw,72px) max(5vw,16px) 30px;overflow:hidden}
-#hero .in{gap:14px}
-#hero h1{font-size:clamp(46px,9vw,92px);letter-spacing:-.01em;color:#fff}
-#hero h1 em{color:var(--gold);font-style:normal}
-#lede{font-size:clamp(19px,2.4vw,24px);color:var(--cream);max-width:46ch}
-.origin{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;justify-content:space-between;margin-top:10px;padding:16px 20px;border:1px solid var(--gold);border-radius:8px;background:#0d1230b3}
-.origin p{flex:1 1 320px;color:var(--cream)}
-.origin strong{color:#fff;font-weight:400;font-size:22px}
-.origin .links{display:flex;flex-wrap:wrap;gap:10px}
-.origin .btn{display:inline-flex;align-items:center;color:var(--gold2);text-decoration:none;font-size:17px}
-.snow{position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(2px 2px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 34% 8%,#fff 50%,transparent 51%),radial-gradient(2.2px 2.2px at 58% 30%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 76% 14%,#fff 50%,transparent 51%),radial-gradient(2px 2px at 90% 36%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 45% 44%,#fff 50%,transparent 51%),radial-gradient(1.8px 1.8px at 22% 52%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 84% 58%,#fff 50%,transparent 51%)}
-.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:relative;z-index:1}
-#nowline{font-style:italic;color:var(--gold2);font-size:20px;min-height:1.4em}
-#stage{background:#0a0e26;border-top:2px solid var(--line);border-bottom:2px solid var(--line);padding:26px max(5vw,16px) 8px}
-#stage .in{gap:8px}
-#bells{display:flex;align-items:flex-end;gap:clamp(2px,.6vw,7px);justify-content:center;min-height:150px}
-.bell{flex:1 1 0;max-width:52px;background:none;border:0;padding:0;display:grid;justify-items:center;gap:2px;transform-origin:50% -12px}
-.bell svg{width:100%;height:auto;display:block}
-.bell .lip{fill:#caa14e}.bell .body{fill:url(#goldgrad)}
-.bell small{font-size:clamp(8px,1.1vw,12px);color:var(--muted);letter-spacing:.02em}
-.bell.rung{animation:swing .9s ease-out}
-.bell.rung .body,.bell.rung .lip{fill:var(--gold2)}
-.bell.rung small{color:var(--gold2)}
-@media (max-width:1279px){
-  #bells{display:grid;grid-template-columns:repeat(19,1fr);justify-items:center;gap:8px 2px}
-  .bell{width:100%}
-  .bell small{font-size:12px}
+:root{
+  color-scheme:light;
+  --ink:#2a2118;--paper:#f6efe0;--cream:#fff8ea;--deep:#1d4a32;--pine:#163d29;
+  --red:#8f1d2c;--berry:#6e1522;--gold:#d4a017;--gold2:#f0d48a;--muted:#6b5a48;
+  --line:#2a211822;--tap:48px;
+  --tartan:
+    repeating-linear-gradient(90deg,#1d4a32 0 10px,#8f1d2c 10px 15px,#1d4a32 15px 26px,#d4a017 26px 28px,#1d4a32 28px 38px,#8f1d2c 38px 41px),
+    repeating-linear-gradient(0deg,transparent 0 10px,#8f1d2c88 10px 15px,transparent 15px 26px,#d4a01788 26px 28px,transparent 28px 38px,#f6efe055 38px 41px);
 }
-@media (max-width:899px){#bells{grid-template-columns:repeat(13,1fr)}}
-@media (max-width:599px){#bells{grid-template-columns:repeat(8,1fr)}}
-@media (max-width:369px){#bells{grid-template-columns:repeat(7,1fr)}}
-@keyframes swing{0%{transform:rotate(0)}18%{transform:rotate(-9deg)}42%{transform:rotate(7deg)}64%{transform:rotate(-4deg)}82%{transform:rotate(2deg)}100%{transform:rotate(0)}}
-#lyric{text-align:center;font-size:clamp(22px,3.4vw,36px);color:#fff;min-height:1.5em;padding:10px 0 2px}
-#songtitle{text-align:center;color:var(--gold);font-size:19px;letter-spacing:.14em;text-transform:uppercase}
-#progress{height:8px;background:#ffffff1c;border-radius:99px;overflow:hidden;margin:14px 0 20px}
-#bar{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .25s linear}
-#programme{background:var(--paper)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:14px}
-.card{border:1px solid var(--line);border-radius:8px;padding:18px;background:#ffffff08;display:grid;gap:8px;align-content:start;text-align:left;width:100%}
-.card:hover{border-color:var(--gold)}
-.card.playing{border-color:var(--gold);background:#f5c04a17;box-shadow:0 0 0 1px var(--gold)}
-.card h3{font-size:23px;color:#fff}
-.card .meta{color:var(--muted);font-size:15.5px;line-height:1.4}
-.card .pd{color:var(--gold2);font-size:14.5px;font-style:italic}
-.card .play{align-self:end;margin-top:6px;justify-self:start;min-height:40px;padding:2px 16px;font-size:16px}
-#about{background:var(--berry);color:#ffeedd}
-#about .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 Radley,Georgia,serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,h3{font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:clamp(22px,4.6vw,30px)}h3{font-size:18px}
+p{margin:0}
+a{color:var(--red);text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn{min-height:var(--tap);min-width:var(--tap);padding:8px 18px;border:2px solid currentColor;border-radius:999px;background:none}
+.btn:hover:not(:disabled){background:#8f1d2c14}.btn:disabled{opacity:.35;cursor:default}
+.btn.main{border-color:transparent;background:var(--red);color:#fff8ea;font-size:18px;padding-inline:22px}
+.btn.main:hover{background:var(--berry)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+.tartan{background-color:var(--deep);background-image:var(--tartan)}
+#hero{padding:12px 16px 8px;background:linear-gradient(#fff8ea,var(--paper))}
+#hero .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hero h1{font-size:clamp(26px,7vw,40px);color:var(--pine)}
+#hero h1 em{color:var(--red);font-style:normal}
+.kicker{letter-spacing:.16em;text-transform:uppercase;color:var(--red);font-size:12px}
+#scene{margin:10px 0 8px;border:3px solid transparent;border-radius:18px;overflow:hidden;background:
+  linear-gradient(var(--cream),var(--cream)) padding-box, var(--tartan) border-box;
+  box-shadow:0 10px 28px #2a21181f}
+#parlour{display:block;width:100%;height:auto;aspect-ratio:720/420;background:#f4e6c8}
+@media (max-width:799px){
+  #parlour{aspect-ratio:420/560}
+}
+.ringer{cursor:pointer}
+.ringer.rung .handbell path{fill:#ffe08a}
+#lyric{text-align:center;font-size:clamp(18px,4.4vw,28px);color:var(--pine);min-height:1.4em;padding:4px 8px 0}
+#songtitle{text-align:center;color:var(--red);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+#progress{height:7px;background:#2a211814;border-radius:99px;overflow:hidden;margin:10px 0 12px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .25s linear}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+#nowline{text-align:center;font-style:italic;color:var(--muted);font-size:15px;min-height:1.3em;margin-top:8px}
+#programme{padding:8px 16px 28px}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto;scroll-snap-align:start;min-height:var(--tap);padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--cream);white-space:nowrap;font-size:16px}
+.chip.playing,.chip:hover,.card.playing .chip{border-color:var(--red);background:#8f1d2c12}
+.card{flex:0 0 auto}
+#notes{padding:22px 16px 28px;background:var(--cream);border-top:8px solid transparent;border-image:var(--tartan) 8}
+#notes .in{max-width:720px;margin:auto;display:grid;gap:12px}
+#notes p,#notes li{color:var(--muted);font-size:15px;max-width:62ch}
+#notes ul{margin:0;padding-left:1.1em}
 .origins{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:16.5px}
-td,th{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
-th{color:var(--gold2);font-weight:400}
-footer{background:#080b20;color:var(--muted);padding:34px max(5vw,16px);font-size:16px}
-footer .in{gap:10px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--red);font-weight:400}
+footer{background:var(--pine);color:#f3e2b8;padding:20px 16px 28px;font-size:14px}
+footer a{color:var(--gold2)}
+footer .in{max-width:720px;margin:auto;display:grid;gap:8px;overflow-wrap:anywhere}
+#bells{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (min-width:800px){
+  html,body{font-size:18px}
+  #hero,#programme,#notes,footer{padding-left:max(24px,calc(50vw - 460px));padding-right:max(24px,calc(50vw - 460px))}
+  #hero{padding-top:20px}
+  .pick{flex-wrap:wrap;overflow:visible}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header id="hero">
-  <div class="snow"></div>
-  <div class="in">
-    <p style="letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-size:15px">Fredericton &middot; Christmas &middot; Est. this fork</p>
-    <h1>The Christmas <em>Handbells</em></h1>
-    <p id="lede">A handbell orchestra that performs actual Christmas songs &mdash; whole carols, with their tunes and words &mdash; rung on thirty-seven tuned handbells, from the lowest C to the highest.</p>
-    <p>Every song on the programme is <strong>old</strong>: traditional, or written in the 1700s and 1800s and long out of copyright. <strong>No licence is needed</strong> &mdash; not for the tunes, not for the words, not for this arrangement. Press play and the choir rings the full concert, carol after carol, or pick any carol yourself.</p>
-    <div class="acts">
-      <button class="btn main" id="concert" type="button">&#9654; Play the whole concert</button>
-      <button class="btn" id="pause" type="button" hidden>Pause</button>
-      <button class="btn" id="stop" type="button" hidden>Stop</button>
+  <div class="bar">
+    <div>
+      <p class="kicker">A parlour concert</p>
+      <h1>The Christmas <em>Handbells</em></h1>
     </div>
-    <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
-    <aside class="origin" aria-label="The original project">
-      <p><strong>Inspired by The Long Peal</strong><br>This site is a fork of willh258-stack&rsquo;s original, which rings every possible order of twelve tower bells, once each, from Christmas 2026 to Christmas 2064.</p>
-      <div class="links">
-        <a class="btn" href="https://willh258-stack.github.io/the-long-peal/">Hear the original</a>
-        <a class="btn" href="https://github.com/willh258-stack/the-long-peal">Original source on GitHub</a>
-      </div>
-    </aside>
   </div>
+  <div id="scene"></div>
+  <div id="songtitle">The Choir of Thirty-Seven Bells</div>
+  <div id="lyric" aria-live="polite">&mdash;</div>
+  <div id="progress"><div id="bar"></div></div>
+  <div class="acts">
+    <button class="btn main" id="concert" type="button">&#9654; Play the concert</button>
+    <button class="btn" id="pause" type="button" hidden>Pause</button>
+    <button class="btn" id="stop" type="button" hidden>Stop</button>
+  </div>
+  <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
+  <div id="bells" role="group" aria-label="Handbells. Tap a bell to ring it."></div>
 </header>
 
-<section id="stage" aria-label="The handbell choir">
+<section id="programme" aria-label="The programme">
+  <div class="pick" id="cards"></div>
+</section>
+
+<section id="notes">
   <div class="in">
-    <div id="songtitle">The Choir of Thirty-Seven Bells</div>
-    <svg width="0" height="0" aria-hidden="true"><defs><linearGradient id="goldgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".55" stop-color="#f5c04a"/><stop offset="1" stop-color="#c8902e"/></linearGradient></defs></svg>
-    <div id="bells" role="group" aria-label="Handbells. Tap a bell to ring it."></div>
-    <div id="lyric" aria-live="polite">&mdash;</div>
-    <div id="progress"><div id="bar"></div></div>
+    <h2>About the concert</h2>
+    <p>Ten old carols, rung on thirty-seven handbells cast in your browser. Every tune and lyric is traditional or from before 1900, so no licence is needed. Tap a ringer to try a bell, or pick a carol above.</p>
+    <ul>
+      <li>God Rest Ye Merry, Gentlemen · The First Noël · Deck the Halls</li>
+      <li>O Come, All Ye Faithful · Angels We Have Heard on High</li>
+      <li>Joy to the World · Hark! The Herald Angels Sing · Silent Night</li>
+      <li>We Three Kings · Jingle Bells</li>
+    </ul>
+    <p>The bells follow real handbell tuning: a clear fundamental and a twelfth above it. The four-part settings are ours, and they are free to use. Nothing is recorded; the choir is synthesised live.</p>
+    <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
+      <table aria-label="Origins of the carols">
+        <tr><th>Carol</th><th>Words</th><th>Tune</th></tr>
+        <tr><td>God Rest Ye Merry, Gentlemen</td><td>Traditional English</td><td>Printed 1833</td></tr>
+        <tr><td>The First Noël</td><td>Traditional</td><td>Printed 1823</td></tr>
+        <tr><td>Deck the Halls</td><td>Oliphant, 1862</td><td>Welsh, 16th c.</td></tr>
+        <tr><td>O Come, All Ye Faithful</td><td>Wade, c. 1743</td><td>Wade, c. 1743</td></tr>
+        <tr><td>Angels We Have Heard on High</td><td>French; trans. 1862</td><td>Traditional Gloria</td></tr>
+        <tr><td>Joy to the World</td><td>Watts, 1719</td><td>Mason, 1839</td></tr>
+        <tr><td>Hark! The Herald Angels Sing</td><td>Wesley, 1739</td><td>Mendelssohn, 1840</td></tr>
+        <tr><td>Silent Night</td><td>Mohr, 1816</td><td>Gruber, 1818</td></tr>
+        <tr><td>We Three Kings</td><td>Hopkins, 1857</td><td>Hopkins, 1857</td></tr>
+        <tr><td>Jingle Bells</td><td>Pierpont, 1857</td><td>Pierpont, 1857</td></tr>
+      </table>
+    </div>
+    <p>Inspired by <a href="https://willh258-stack.github.io/the-long-peal/">The Long Peal</a>, which rings every order of twelve tower bells from Christmas 2026 to 2064. Original source: <a href="https://github.com/willh258-stack/the-long-peal">github.com/willh258-stack/the-long-peal</a>.</p>
   </div>
 </section>
 
-<section id="programme" class="band"><div class="in">
-  <h2>The programme</h2>
-  <p>Ten carols, oldest first by the age of their tunes. Tap any one to hear it on its own, or play the concert straight through &mdash; about eleven minutes of ringing, ending with the one secular romp everybody knows.</p>
-  <div class="cards" id="cards"></div>
-</div></section>
-
-<section id="about" class="band"><div class="in">
-  <h2>Why these songs need no licence</h2>
-  <div class="cols">
-    <div><h3>Old words, old tunes</h3><p>Copyright runs out. Everything here was published before 1900 &mdash; most of it long before &mdash; or is traditional music passed hand to hand for centuries. <i>Joy to the World</i> pairs words from 1719 with a tune from 1839. <i>Silent Night</i> was first sung in an Austrian village church on Christmas Eve, 1818. They belong to everybody now, which is rather the point of a carol.</p></div>
-    <div><h3>What we left off, on purpose</h3><p>Anything still in copyright: no <i>Carol of the Bells</i> (its famous English words date from 1947), no 20th-century favourites, nothing that would need a performing-rights licence or a publisher&rsquo;s permission. If a song&rsquo;s age was in any doubt, it didn&rsquo;t make the programme.</p></div>
-    <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser the way a real one is tuned: a clear fundamental, a second note a twelfth above it, and the soft octave a ringing rim adds by itself. Struck harder, a bell is brighter as well as louder. Low bells ring longer, and a gloved hand stops each one before it can blur the next chord.</p></div>
-    <div><h3>How the carols are set</h3><p>Every tune is checked, note for note, against an independent published score. Underneath, the choir rings its own harmony in four parts, with the inner bells finding the smoothest way from chord to chord. The setting changes as a carol goes on: a few bells alone, a running figure, a waltz or a march, then everyone together. The arrangements are ours, and they are free to use.</p></div>
-  </div>
-  <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
-  <table aria-label="Origins of the carols">
-    <tr><th>Carol</th><th>Words</th><th>Tune</th><th>Status</th></tr>
-    <tr><td>God Rest Ye Merry, Gentlemen</td><td>Traditional English</td><td>Traditional, printed 1833</td><td>Public domain</td></tr>
-    <tr><td>The First No&euml;l</td><td>Traditional English/French</td><td>Traditional, printed 1823</td><td>Public domain</td></tr>
-    <tr><td>Deck the Halls</td><td>Thomas Oliphant, 1862</td><td>Welsh traditional, 16th century</td><td>Public domain</td></tr>
-    <tr><td>O Come, All Ye Faithful</td><td>John Francis Wade, c. 1743</td><td>Wade, c. 1743</td><td>Public domain</td></tr>
-    <tr><td>Angels We Have Heard on High</td><td>Traditional French, trans. James Chadwick, 1862</td><td>Traditional French (<i>Gloria</i>)</td><td>Public domain</td></tr>
-    <tr><td>Joy to the World</td><td>Isaac Watts, 1719</td><td>Lowell Mason after Handel, 1839</td><td>Public domain</td></tr>
-    <tr><td>Hark! The Herald Angels Sing</td><td>Charles Wesley, 1739</td><td>Felix Mendelssohn, 1840</td><td>Public domain</td></tr>
-    <tr><td>Silent Night</td><td>Joseph Mohr, 1816 (trans. John Freeman Young, 1859)</td><td>Franz Gruber, 1818</td><td>Public domain</td></tr>
-    <tr><td>We Three Kings</td><td>John Henry Hopkins Jr., 1857</td><td>Hopkins, 1857</td><td>Public domain</td></tr>
-    <tr><td>Jingle Bells</td><td>James Lord Pierpont, 1857</td><td>Pierpont, 1857</td><td>Public domain</td></tr>
-  </table>
-  </div>
-</div></section>
-
 <footer><div class="in">
-  <p><strong style="color:#fff">The Christmas Handbells</strong> is our fork of <a href="https://github.com/willh258-stack/the-long-peal">The Long Peal</a> by willh258-stack (made by Claude, Christmas 2026), which rings every possible order of twelve tower bells over thirty-eight years — hear the original live at <a href="https://willh258-stack.github.io/the-long-peal/">willh258-stack.github.io/the-long-peal</a>. We kept the idea of casting bells from partials, retuned that foundry for handbells, and taught the bells tunes instead. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
-  <p>Lettering is Radley by Vernon Adams, under the SIL Open Font License (see OFL.txt in the repo). The carol arrangements on this page are released to the public domain along with the songs themselves. Nothing is recorded or stored; the bells are synthesised live, in your browser, every time.</p>
+  <p><strong>The Christmas Handbells</strong> is a fork of The Long Peal by willh258-stack. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
+  <p>Lettering is Radley by Vernon Adams, SIL Open Font License. Arrangements and songs: public domain.</p>
 </div></footer>
 
 <script type="text/plain" id="foundry">

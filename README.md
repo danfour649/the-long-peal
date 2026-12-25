@@ -11,9 +11,10 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 ## What's on the site
 
 - 37 tuned handbells (C3–C6), cast in the browser the way real handbells are tuned: a clear fundamental, a second mode a twelfth above it, and the octave the ringing rim radiates by itself. There is no church-bell hum or minor third, so major chords ring sweetly. Harder strikes are brighter, low bells ring longer, and each bell is damped before it can blur the next chord. No recordings.
-- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung, and every bell lighting and swinging as it strikes.
+- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. An old-school Christmas tree and a group of handbell players animate as the notes strike.
 - Our own four-part settings: real chord progressions under the true tunes, with textures that change as a carol goes on (a few bells alone, running figures, waltz, march, full choir), introductions, second verses, and a broadening at the end.
-- Tap any bell to ring it yourself.
+- Tap a ringer — or any of the thirty-seven bells, for screen readers — to ring a note yourself.
+- Leaving the tab on a phone fades and suspends the choir so the bells do not crackle as they die away.
 
 ## The songs — all old, all public domain, no licence needed
 
@@ -49,6 +50,7 @@ That inlines the Radley fonts and these scripts into `src/page.html` and writes 
 | `src/handbells.js` | The foundry: casts the 37 bells and the hall |
 | `src/carols.js` | The scores: tune, harmony, words and running order of each carol |
 | `src/arranger.js` | Voices the harmony, picks the textures, and decides when each bell is struck and damped |
+| `src/choir.js` | Draws the parlour tree and the ringers, and animates them with the notes |
 | `src/concert.js` | Plays the result on the audio clock and runs the page |
 
 ## Checking the build
