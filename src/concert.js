@@ -94,6 +94,12 @@ const SONGS = [
 /* ================= The bells ================= */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const midi = n => { const m = /^([A-G]#?)(\d)$/.exec(n); return (parseInt(m[2], 10) + 1) * 12 + NAMES.indexOf(m[1]); };
+/* The foundry script tag is text/plain, so the browser never executes it
+   directly — and a stray script end-tag inside it could never break the
+   page. Load it explicitly here for this thread; the casting worker below
+   gets the same source as text. */
+const foundrySrc = document.getElementById("foundry").textContent;
+{ const el = document.createElement("script"); el.textContent = foundrySrc; document.head.appendChild(el); }
 const RATE = HandbellFoundry.RATE;
 const bellsEl = document.getElementById("bells"), bellEls = {};
 for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
@@ -122,7 +128,6 @@ const wobble = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.
 
 let ctx = null, master = null, dry = null, hall = null, cast = {}, hallIR = null, ready = false, wanting = [];
 const voices = new Set(), taps = new Map();
-const foundrySrc = document.getElementById("foundry").textContent;
 
 function takeCast(d) {
   if (d.hall) hallIR = d.hall;
@@ -323,7 +328,7 @@ function songTime() {
   return paused ? frozen : Math.max(frozen, ctx.currentTime - audioOrigin);
 }
 
-function silence() {
+function silence(ringOut = false) {
   cancelAnimationFrame(frame);
   if (endCue) {
     endCue.onended = null;
@@ -331,9 +336,13 @@ function silence() {
     endCue.disconnect();
     endCue = null;
   }
-  for (const voice of voices) damp(voice, ctx.currentTime);
-  voices.clear();
-  taps.clear();
+  /* On a natural finish the last bells are left alone to ring out; their
+     onended handlers remove them from these sets and disconnect them. */
+  if (!ringOut) {
+    for (const voice of voices) damp(voice, ctx.currentTime);
+    voices.clear();
+    taps.clear();
+  }
   for (const [name, timer] of flashTimers) {
     clearTimeout(timer);
     bellEls[name].classList.remove("rung");
@@ -409,16 +418,16 @@ function tick() {
 
 function finishSong() {
   if (concert && songIdx < SONGS.length - 1) return startSong(songIdx + 1, true);
-  stop();
+  stop(true);
   $("bar").style.width = "100%";
   $("nowline").textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
   $("lyric").textContent = "— Merry Christmas —";
 }
 
-function stop() {
+function stop(ringOut = false) {
   playing = paused = false;
   pendingStart = null;
-  silence();
+  silence(ringOut);
   $("concert").hidden = false;
   $("pause").hidden = $("stop").hidden = true;
   $("bar").style.width = "0%";
