@@ -68,7 +68,8 @@ try {
   const cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Runtime.enable");
   await cdp.send("Page.enable");
-  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  await cdp.send("Page.navigate", { url });
   const evalJs = async expression => {
     const r = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + (r.exceptionDetails.exception?.description || ""));
@@ -76,7 +77,7 @@ try {
   };
 
   const waitFor = async expression => {
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 250; i++) {
       if (await evalJs(expression)) return;
       await sleep(100);
     }
@@ -192,10 +193,42 @@ try {
   await waitFor("$('nowline').textContent.startsWith('Finished.')");
   if (await evalJs("!!document.querySelector('.playing') || $('concert').hidden")) failures.push("finished state not cleared");
 
-  const exceptions = cdp.events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails?.text || e.params.exceptionDetails?.exception?.description);
+  // Exercise the main-thread fallback and an early play request, then render
+  // the actual production graph (including damping, EQ, hall and compressor).
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.Worker = undefined;
+    window.AudioContext = function () {
+      const offline = new OfflineAudioContext(2, 8 * 48000, 48000);
+      // Only startRendering() can start the offline clock.
+      offline.resume = async () => {};
+      return offline;
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("concert").click();
+      document.getElementById("stop").click();
+      document.querySelector("#card9 button").click();
+    });
+  ` });
+  await cdp.send("Page.navigate", { url: url + "?offline" });
+  await waitFor("location.search === '?offline' && !!document.querySelector('#card9.playing')");
+  const mix = await evalJs(`(async () => {
+    const buffer = await ctx.startRendering();
+    return [0, 1].map(channel => {
+      const samples = buffer.getChannelData(channel);
+      let peak = 0, energy = 0;
+      for (const x of samples) {
+        peak = Math.max(peak, Math.abs(x));
+        energy += x * x;
+      }
+      return { peak, rms: Math.sqrt(energy / samples.length) };
+    });
+  })()`);
+  if (mix.some(c => !(c.peak < 0.99 && c.rms > 0.02))) failures.push("invalid stereo output: " + JSON.stringify(mix));
+
+  const exceptions = cdp.events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text);
   if (exceptions.length) failures.push("page exceptions: " + exceptions.join(" | "));
 
-  const report = { ok: failures.length === 0, failures, playing, paused, resumed, stopped, silent, exceptions };
+  const report = { ok: failures.length === 0, failures, playing, paused, resumed, stopped, silent, mix, exceptions };
   console.log(JSON.stringify(report, null, 2));
   process.exitCode = report.ok ? 0 : 1;
 } finally {
