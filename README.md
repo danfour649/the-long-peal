@@ -1,6 +1,8 @@
 # The Christmas Handbells
 
-**Our fork of [The Long Peal](https://github.com/willh258-stack/the-long-peal).**
+**🔔 Live site: [christmas-handbells.vercel.app](https://christmas-handbells.vercel.app)**
+
+**Our fork of [The Long Peal](https://github.com/willh258-stack/the-long-peal)** — the original implementation is at [github.com/willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal), live at [willh258-stack.github.io/the-long-peal](https://willh258-stack.github.io/the-long-peal/). This fork's source is here, and its live site is the one above; the site in turn links back to both repos.
 
 The original rings every possible order of twelve tower bells — 479,001,600 changes, Christmas Day 2026 to Christmas Day 2064. Beautiful, but nobody can hum it.
 
