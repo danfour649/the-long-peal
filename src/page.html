@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://christmas-handbells.vercel.app/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Seven polished brass handbells on a walnut table beside a glowing Christmas tree.">
+<meta property="og:image:alt" content="A twelve-person Christmas handbell choir behind a tartan table with a nativity, shortbread and cider.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="apple-touch-icon" href="touch.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -44,12 +44,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 #scene{position:relative;isolation:isolate;container-type:size;
   height:clamp(340px,47vw,calc(100vh - 175px));height:clamp(340px,47vw,calc(100svh - 175px));
-  background:#19150e url(art/parlour.webp) center/100% 100% no-repeat;
+  background:#19150e url(art/choir.webp) center/100% 100% no-repeat;
   user-select:none;-webkit-user-select:none}
-#scene.upright{background-image:url(art/upright.webp)}
+#scene.upright{background-image:url(art/choir-upright.webp)}
 #scene:before,#scene:after{content:"";position:absolute;inset:0;pointer-events:none}
 #scene:before{background:linear-gradient(#080805ad,transparent 23%),radial-gradient(ellipse at 50% 32%,#100f0855,transparent 62%)}
-#scene:after{background:linear-gradient(transparent 87%,var(--paper))}
+#scene:after{background:linear-gradient(transparent 95%,var(--paper))}
 #scene header{position:absolute;top:9%;width:100%;text-align:center;text-shadow:0 2px 14px #100a03,0 2px 40px #090602;pointer-events:none}
 h1{font-size:min(13cqh,6.45cqw);letter-spacing:-.041em;line-height:.94}
 h1 em{display:block;color:var(--gold);font-size:1.11em;letter-spacing:-.047em}
@@ -63,9 +63,12 @@ h1 em{display:block;color:var(--gold);font-size:1.11em;letter-spacing:-.047em}
 #scene:after{z-index:2}
 .ringer{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
 .ringer:focus-visible .hit{stroke:var(--gold);stroke-width:2}
-.ringer text{fill:#ffe4a3;stroke:#100d07;stroke-width:3px;paint-order:stroke;font-size:20px;pointer-events:none}
+.ringer.rung .hit{fill:#f0d48a1a;stroke:#efcc87;stroke-width:1.5}
+.handbell{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
+.handbell:focus-visible .hit,.ringer:focus-visible .hit{stroke:var(--gold);stroke-width:2}
+.handbell text{fill:#ffe4a3;stroke:#100d07;stroke-width:3px;paint-order:stroke;font-size:16px;pointer-events:none}
 /* Falling snow stays behind the window frame. */
-.snow{position:absolute;inset:0 83% 36% 0;overflow:hidden;
+.snow{display:none;position:absolute;inset:0 83% 36% 0;overflow:hidden;
   mask-image:linear-gradient(90deg,#000 32%,transparent 32% 38%,#000 38% 70%,transparent 70% 75%,#000 75%)}
 .upright .snow{right:87%;bottom:48%;mask-image:linear-gradient(90deg,#000 44%,transparent 44% 54%,#000 54% 81%,transparent 81%)}
 .snow i{position:absolute;top:-4px;width:2px;height:2px;background:#e8f5ff;border-radius:50%;opacity:.6;box-shadow:0 0 3px #c8e1fa;animation:snowfall linear infinite}
@@ -162,7 +165,7 @@ footer{font-size:15px;overflow-wrap:anywhere}
       <h1>The Christmas <em>Handbells</em></h1>
     </header>
     <div class="snow" aria-hidden="true"></div>
-    <svg id="parlour" role="group" aria-label="Seven handbells in a Christmas parlour. Select a bell to try its pitches."></svg>
+    <svg id="parlour" role="group" aria-label="A Christmas handbell choir of twelve ringers and thirty-seven bells. Select a bell to ring it."></svg>
     <canvas aria-hidden="true"></canvas>
   </div>
   <div id="desk">
@@ -174,7 +177,7 @@ footer{font-size:15px;overflow-wrap:anywhere}
       <button class="btn main" id="pause" type="button" hidden>Pause</button>
       <button class="btn" id="stop" type="button" hidden>Stop</button>
     </div>
-    <p class="invitation">Or tap any bell to ring it</p>
+    <p class="invitation">Or tap a bell, or a ringer, to try the choir</p>
     <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
   </div>
   <div id="bells" role="group" aria-label="All thirty-seven handbells. Use the arrow keys to move along them."></div>
@@ -188,7 +191,7 @@ footer{font-size:15px;overflow-wrap:anywhere}
 <section id="notes">
   <div class="in">
     <h2>About the concert</h2>
-    <p>Ten old carols, rung on thirty-seven handbells cast in your browser. Every tune and lyric is traditional or from before 1900, so no licence is needed. Tap a bell to cycle through its pitches, or pick a carol above. The tree has thirty-seven lights, one for each bell, and each glows when its bell is rung.</p>
+    <p>Ten old carols, rung on thirty-seven handbells cast in your browser. Every tune and lyric is traditional or from before 1900, so no licence is needed. Tap a bell to ring that pitch, or pick a carol above. The tree has thirty-seven lights, one for each bell, and each glows when its bell is rung.</p>
     <p>The bells follow real handbell tuning: a clear fundamental and a twelfth above it. The four-part settings are ours, and they are free to use. Nothing is recorded; the choir is synthesised live.</p>
     <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
       <table aria-label="Origins of the carols">

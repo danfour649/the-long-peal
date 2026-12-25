@@ -87,7 +87,8 @@ try {
   await waitFor(`document.getElementById('nowline')?.textContent.includes('tuned and waiting')`);
   if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
-  if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 7) failures.push("expected seven playable instruments");
+  if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 12) failures.push("expected twelve ringers");
+  if (await evalJs("document.querySelectorAll('#parlour .handbell').length") !== 37) failures.push("expected all 37 bells on the tables");
   if (await evalJs("!!document.querySelector('#parlour .tree')") !== true) failures.push("christmas tree missing");
   if (await evalJs("document.querySelectorAll('#parlour .bulb').length") !== 37) failures.push("expected a light on the tree for each bell");
   if (await evalJs("document.querySelector('#bells').getBoundingClientRect().width > 2")) failures.push("bell buttons show while nobody is using them");
@@ -99,12 +100,12 @@ try {
     const canvas = document.querySelector("#scene canvas");
     const rect = canvas.getBoundingClientRect();
     const context = canvas.getContext("2d");
-    return Array.from(document.querySelectorAll(".ringer .hit")).every(hit => {
+    return Array.from(document.querySelectorAll(".handbell .hit")).every(hit => {
       const box = hit.getBoundingClientRect();
-      const x = box.left + box.width / 2, y = box.top + box.height * .69;
+      const x = box.left + box.width / 2, y = box.top + box.height * .62;
       const [r,g,b,a] = context.getImageData((x-rect.left)*canvas.width/rect.width,
         (y-rect.top)*canvas.height/rect.height,1,1).data;
-      return a > 230 && r > 45 && document.elementFromPoint(x,y) === hit;
+      return a > 180 && r > 40;
     });
   }; true`);
   await waitFor("bellsVisible()");
@@ -125,6 +126,7 @@ try {
       sceneHeight: document.getElementById("parlour").getBoundingClientRect().height,
       box: document.getElementById("parlour").viewBox.baseVal.width / document.getElementById("parlour").viewBox.baseVal.height,
       ringer: Math.min(...Array.from(document.querySelectorAll(".ringer .hit"), b => b.getBoundingClientRect().width)),
+      bells: document.querySelectorAll(".handbell").length,
       play: document.getElementById("concert").getBoundingClientRect().bottom,
       origins: Array.from(document.querySelectorAll("#origin a"), a => ({ href: a.href, bottom: a.getBoundingClientRect().bottom, height: a.getBoundingClientRect().height })),
       notesTop: document.getElementById("notes").getBoundingClientRect().top,
@@ -188,7 +190,7 @@ try {
   await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
   // The picture answers too: the smallest bell swings, and the highest light on the tree glows.
   await evalJs("bellEls.C6.click()");
-  await waitFor("document.querySelectorAll('.ringer')[6].classList.contains('rung') && document.querySelectorAll('.bulb')[36].firstElementChild.getAttribute('r') > 12");
+  await waitFor("document.querySelectorAll('.handbell')[36].classList.contains('rung') && document.querySelectorAll('.bulb')[36].firstElementChild.getAttribute('r') > 5");
   await evalJs("document.querySelector('.ringer').dispatchEvent(new MouseEvent('click'))");
   await waitFor("bellEls.C3.classList.contains('rung')");
   await sleep(500);

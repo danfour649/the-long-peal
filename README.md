@@ -11,10 +11,10 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 ## What's on the site
 
 - 37 tuned handbells (C3–C6), cast in the browser the way real handbells are tuned: a clear fundamental, a second mode a twelfth above it, and the octave the ringing rim radiates by itself. There is no church-bell hum or minor third, so major chords ring sweetly. Harder strikes are brighter, low bells ring longer, and each bell is damped before it can blur the next chord. No recordings.
-- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. Seven brass handbells span the keyboard in a candlelit Christmas parlour. Each lifts before its notes, swings on the beat and settles back onto the table.
+- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. Twelve ringers in Santa hats stand behind a candlelit parlour table with a nativity, shortbread and cider. All thirty-seven brass bells sit on the tartan apron below, sized to their pitch, bass on the left. Each bell lifts before its note, swings on the beat and settles back onto the rack.
 - Our own four-part settings: real chord progressions under the true tunes, with textures that change as a carol goes on (a few bells alone, running figures, waltz, march, full choir), introductions, second verses, and a broadening at the end.
 - An old-school tree with **thirty-seven lights, one for each bell**. Each glows when its bell is rung, low notes at the bottom and high notes under the star.
-- Tap an instrument to cycle through its five or six pitches. All thirty-seven are also there as ordinary buttons for screen readers and the keyboard (one tab stop, then the arrow keys).
+- Tap a bell to ring that pitch, or tap a ringer to cycle through the bells in their care. All thirty-seven are also there as ordinary buttons for screen readers and the keyboard (one tab stop, then the arrow keys).
 - Made for phones first: the scene, the words and the Play button share the first screen, upright or on its side. The screen is kept awake while the bells ring. Leaving the page on a phone fades and pauses the choir, so the bells do not crackle as they die away, and coming back carries on from the same beat. On a computer the concert plays on behind other tabs.
 
 ## The songs — all old, all public domain, no licence needed
@@ -51,10 +51,10 @@ That inlines the Radley fonts, the WebP artwork from `src/art/` and these script
 | `src/handbells.js` | The foundry: casts the 37 bells and the hall |
 | `src/carols.js` | The scores: tune, harmony, words and running order of each carol |
 | `src/arranger.js` | Voices the harmony, picks the textures, and decides when each bell is struck and damped |
-| `src/choir.js` | Fits the instruments to the room, animates each swing and lights the tree on the beat |
+| `src/choir.js` | Draws the twelve ringers and all 37 sized bells, animates each swing and lights the tree on the beat |
 | `src/concert.js` | Plays the result on the audio clock and runs the page |
 
-The two parlour backgrounds were generated for the wide and upright layouts. The handbells were modelled and rendered in Blender. Each of `window.webp`, `bells.webp` and `tree.webp` contains 32 views under different lighting for that part of the room. Frames are 288 × 416 pixels, eight per row, from −14° through 48° in 2° increments. The browser selects the angle using the time since the strike and composites the shadows and reflections on canvas. Reduced motion keeps the bells stationary and uses light to show the notes.
+The wide and upright choir plates, and the brass handbell sprite, are generated artwork. The tabletop keeps the nativity, shortbread and cider; the browser draws all thirty-seven live bells from the sprite along the tartan apron, sized to pitch. The matching ringer and tree light answer with each note. Reduced motion keeps the bells stationary and uses light to show the notes.
 
 `share.jpg` is the picture shown when the site is linked to, a still of the same scene.
 

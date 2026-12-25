@@ -13,7 +13,7 @@ page = src('page.html')
 page = page.replace('/*FONTS*/', fonts.strip())
 page = page.replace('<!--HANDBELLS-->', src('handbells.js').rstrip())
 page = page.replace('<!--CONCERT-->', '\n\n'.join(src(f).rstrip() for f in ('carols.js', 'arranger.js', 'choir.js', 'concert.js')))
-for name in ('parlour', 'upright', 'window', 'bells', 'tree'):
+for name in ('choir', 'choir-upright', 'handbell'):
     asset = here / 'src/art' / (name + '.webp')
     data = base64.b64encode(asset.read_bytes()).decode()
     page = page.replace('art/' + asset.name, 'data:image/webp;base64,' + data)

@@ -1,152 +1,168 @@
-/* Seven playable instruments, each covering a neighbouring group of pitches.
-   The bell atlas contains 32 Cycles renders from -14 to 48 degrees, in 2° steps.
-   The wooden grip is the pivot and the clapper swings inside the shell. */
+/* The photographed Christmas choir, with a live rank of all 37 bells.
+   The plate already shows twelve ringers and the parlour table; the live
+   brass rank sits on the tartan apron so the nativity, shortbread and cider
+   stay visible. Each pitch is drawn from the sprite, sized to that pitch. */
 const Choir = (() => {
-  const ranges = [48, 53, 58, 64, 69, 74, 79, 85];
-  const bells = ranges.slice(0, -1).map((from, i) => ({
-    from, to: ranges[i + 1] - 1, next: from, struck: -10, due: -10, labelUntil: 0, power: 0, rise: 0
-  }));
-  const bellFor = midi => bells.find(b => midi >= b.from && midi <= b.to);
+  const LOW = 48, HIGH = 84, COUNT = HIGH - LOW + 1;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const clock = () => performance.now() / 1000;
-  // The window, mantel and tree produce different reflections on the brass.
-  const atlases = ["art/window.webp", "art/bells.webp", "art/tree.webp"].map(src => {
-    const image = new Image();
-    image.src = src;
-    return image;
-  });
-  const upright = {
-    w: 1122, h: 1402,
-    candles: [[37,632],[70,705],[102,740],[740,621]],
-    lights: [[966,854],[1078,838],[876,790],[1069,765],[885,755],[933,728],[876,724],[1108,696],[1034,683],[1003,670],[912,669],[928,658],[897,636],[1012,604],[1096,568],[1042,553],[960,542],[1025,512],[1078,496],[1044,461],[982,428],[1102,413],[1032,399],[958,379],[1045,358],[995,324],[1037,314],[1079,309],[1046,265],[1054,243],[1028,230],[1096,227],[1013,192],[973,181],[1012,130],[1038,95],[1069,34]]
+  const sprite = new Image();
+  sprite.src = "art/handbell.webp";
+
+  // Twelve stations, bass to treble, matching the photographed choir.
+  const RINGERS = [
+    { from: 48, to: 50 }, { from: 51, to: 53 }, { from: 54, to: 56 }, { from: 57, to: 59 },
+    { from: 60, to: 62 }, { from: 63, to: 65 }, { from: 66, to: 68 }, { from: 69, to: 71 },
+    { from: 72, to: 74 }, { from: 75, to: 77 }, { from: 78, to: 80 }, { from: 81, to: 84 }
+  ];
+  const ownerOf = midi => RINGERS.findIndex(r => midi >= r.from && midi <= r.to);
+  const bells = Array.from({ length: COUNT }, (_, i) => ({
+    midi: LOW + i, struck: -10, due: -10, power: 0, rise: 0, labelUntil: 0
+  }));
+  const ringers = RINGERS.map((spec, i) => ({ spec, i, next: spec.from }));
+
+  // Lights on the photographed tree, low notes at the branches and high notes under the star.
+  const WIDE = {
+    w: 1280, h: 720,
+    lights: [[684, 302], [596, 295], [590, 287], [682, 279], [588, 258], [715, 250], [703, 247], [666, 240], [731, 239], [628, 237], [562, 231], [638, 228], [537, 225], [731, 221], [571, 217], [535, 216], [707, 213], [642, 204], [715, 201], [553, 194], [693, 189], [681, 183], [562, 174], [628, 171], [603, 158], [568, 150], [575, 137], [617, 133], [579, 128], [597, 118], [646, 110], [619, 103], [603, 90], [635, 80], [630, 71], [630, 41], [637, 23]]
   };
-  const wide = {
-    w: 1902, h: 827,
-    candles: [[70,405],[105,472],[157,530],[1237,381]],
-    lights: [[1720,657],[1494,664],[1587,637],[1464,636],[1532,608],[1889,540],[1701,520],[1509,490],[1697,483],[1795,467],[1494,444],[1870,438],[1567,419],[1633,403],[1885,370],[1653,345],[1748,310],[1838,254],[1759,258],[1666,251],[1576,236],[1741,215],[1654,196],[1829,180],[1809,169],[1575,156],[1742,129],[1812,115],[1784,92],[1671,89],[1730,74],[1666,64],[1756,45],[1693,44],[1677,30],[1705,17],[1882,12]]
-  };
-  let canvas, ctx, svg, bulbs, candles, visible = true, frame, width, height;
-  const wake = () => { if (visible && !frame) frame = requestAnimationFrame(draw); };
-  const set = (node, attrs) => {
-    for (const key in attrs) node.setAttribute(key, attrs[key]);
+  const UPRIGHT = {
+    w: 900, h: 1280,
+    lights: [[529, 544], [371, 531], [360, 517], [526, 502], [356, 464], [585, 450], [563, 445], [497, 432], [614, 430], [428, 427], [310, 416], [446, 410], [265, 405], [614, 398], [326, 391], [261, 389], [571, 383], [454, 367], [585, 362], [293, 349], [545, 340], [524, 329], [310, 313], [428, 308], [383, 284], [320, 270], [333, 247], [409, 239], [340, 230], [373, 212], [461, 198], [412, 185], [383, 162], [441, 144], [432, 128], [432, 74], [445, 41]]
   };
 
-  // Keep the lights registered to the two different photographs. The hit
-  // areas are independent of the animation so a moving bell stays playable.
-  function layout() {
-    width = svg.clientWidth;
-    height = svg.clientHeight;
-    if (!width || !height) return;
-    const portrait = width / height <= 1.38;
-    const room = portrait ? upright : wide;
-    svg.parentNode.classList.toggle("upright", portrait);
-    const ratio = Math.min(devicePixelRatio, 1.75, 2400 / width);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    set(svg, { viewBox: '0 0 ' + width + ' ' + height });
-    const place = ([x, y]) => 'translate(' + x * width / room.w + ' ' + y * height / room.h + ')';
-    bulbs.forEach((b, i) => set(b.g, {transform: place(room.lights[i])}));
-    candles.forEach((g, i) => set(g, {transform: place(room.candles[i])}));
-    const span = Math.min(width * .89, height * 1.94);
-    // Pack larger bass bells a little farther apart.
-    let left = (width - span) / 2;
-    bells.forEach((b, i) => {
-      const back = portrait && i >= 3;
-      const slot = portrait ? Math.min(width * .227, height * .213) : span / 7 * (1.21 - .07 * i);
-      b.back = back;
-      b.atlas = portrait ? (back ? [0,1,1,2][i-3] : i) : i < 2 ? 0 : i < 5 ? 1 : 2;
-      b.size = portrait ? slot * (back ? .86 : .98) * (1 - (back ? i-3 : i) * .038) : slot * .89;
-      b.x = portrait ? width / 2 + slot * (back ? i - 4.5 : i - 1) : left + slot / 2;
-      b.y = height * (portrait ? back ? .694 : .903 : .883) - (portrait ? 0 : Math.sin(i * Math.PI / 6) * height * .019);
-      left += slot;
-      const w = Math.max(44, slot * .96);
-      // Taper around the grip to leave the rear row reachable on phones.
-      const neck = portrait && !back ? w * .25 : w * .47;
-      set(b.hit, {transform: 'translate(' + b.x + ' ' + b.y + ')',
-        d: `M${-w/2} 3 V${-b.size*.62} L${-neck} ${-b.size*.85} V${-b.size*1.5} H${neck} V${-b.size*.85} L${w/2} ${-b.size*.62} V3 Z`});
-      set(b.label, {x:b.x, y:b.y-b.size*1.84});
-    });
-    // Resizing clears the canvas. Repaint within this ResizeObserver
-    // callback so that rotation never presents an empty table.
-    if (frame) cancelAnimationFrame(frame);
-    draw(performance.now());
-  }
+  let canvas, ctx, svg, bulbs, visible = true, frame, width, height, portrait;
+  const set = (node, attrs) => { for (const key in attrs) node.setAttribute(key, attrs[key]); };
+  const wake = () => { if (visible && !frame) frame = requestAnimationFrame(draw); };
+  const sizeOf = midi => Math.pow(0.38, (midi - LOW) / (COUNT - 1));
 
   function glow(x, y, rx, ry, color, alpha) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(rx, ry);
-    const g = ctx.createRadialGradient(0,0,0,0,0,1);
+    ctx.scale(Math.max(1, rx), Math.max(1, ry));
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, color);
     g.addColorStop(1, "transparent");
     ctx.fillStyle = g;
     ctx.globalAlpha = alpha;
-    ctx.fillRect(-1,-1,2,2);
+    ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
   }
 
-  function paint(b, t) {
-    const atlas = atlases[b.atlas].naturalWidth ? atlases[b.atlas] : atlases[1];
-    const age = Math.max(0, t - b.struck), d = b.size;
+  // The tartan apron under the photographed table, as fractions of the scene.
+  function tableBand() {
+    if (!portrait) return { left: 0.035, right: 0.965, felt: 0.60, lip: 0.838, rack: 0.862, mouth: 0.958, rail: 0.978 };
+    const rowTop = 774 / 1280, rowH = 506 / 1280;
+    return {
+      left: 0.045, right: 0.955,
+      felt: rowTop + rowH * 0.52,
+      lip: rowTop + rowH * 0.838,
+      rack: rowTop + rowH * 0.862,
+      mouth: rowTop + rowH * 0.958,
+      rail: rowTop + rowH * 0.985
+    };
+  }
+
+  function layout() {
+    width = svg.clientWidth;
+    height = svg.clientHeight;
+    if (!width || !height) return;
+    portrait = width / height <= 1.38;
+    svg.parentNode.classList.toggle("upright", portrait);
+    const ratio = Math.min(devicePixelRatio || 1, 1.75, 2400 / width);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    set(svg, { viewBox: "0 0 " + width + " " + height });
+
+    const band = tableBand();
+    const room = portrait ? UPRIGHT : WIDE;
+    const left = width * band.left, right = width * band.right;
+    const mouth = height * band.mouth;
+    const bass = height * (portrait ? 0.056 : 0.126);
+    bells.forEach((b, i) => {
+      b.x = left + (right - left) * (i + 0.5) / COUNT;
+      b.y = mouth;
+      b.size = Math.max(portrait ? 12 : 16, bass * sizeOf(b.midi));
+      const hitW = Math.max(12, (right - left) / COUNT * 0.96);
+      const hitH = Math.max(28, b.size * 1.2);
+      set(b.hit, {
+        transform: "translate(" + b.x + " " + b.y + ")",
+        d: `M${-hitW / 2} 4 V${-hitH} H${hitW / 2} V4 Z`
+      });
+      set(b.label, { x: b.x, y: b.y - b.size - 8 });
+      set(bulbs[i].g, { transform: "translate(" + room.lights[i][0] * width / room.w + " " + room.lights[i][1] * height / room.h + ")" });
+    });
+
+    ringers.forEach((r, i) => {
+      const slot = (right - left) / 12;
+      r.x = left + slot * (i + 0.5);
+      const w = Math.max(46, slot * 0.94);
+      const top = portrait ? height * (774 / 1280 + 506 / 1280 * 0.30) : height * 0.36;
+      set(r.hit, {
+        transform: "translate(" + r.x + " " + (height * band.felt) + ")",
+        d: `M${-w / 2} 0 V${top - height * band.felt} H${w / 2} V0 Z`
+      });
+    });
+
+    if (frame) cancelAnimationFrame(frame);
+    draw(performance.now());
+  }
+
+  function paintBell(b, t) {
+    if (!sprite.naturalWidth) return;
+    const age = Math.max(0, t - b.struck);
     const strength = b.power * Math.exp(-age * 3);
-    // Prepare on the audio scheduler's lead time. The impulse and damped
-    // return are functions of time, so a dropped frame never delays a note.
-    const prep = b.due > t ? Math.max(0, 1 - (b.due - t) / .11) : 0;
-    const swing = age < 1.1 ? Math.sin(age * 14) * Math.exp(-3.8 * age) : 0;
-    const angle = still.matches ? 0 : Math.max(-14, 64 * b.power * swing - 8 * prep);
-    const target = Math.max(prep * .16, strength * (.18 + .39 * Math.sin(Math.min(1, age * 4) * Math.PI)));
-    // Smooth the vertical path across manual taps and rapid repeated notes.
+    const prep = b.due > t ? Math.max(0, 1 - (b.due - t) / 0.11) : 0;
+    const swing = age < 1.1 ? Math.sin(age * 13) * Math.exp(-3.6 * age) : 0;
+    const angle = still.matches ? 0 : Math.max(-16, 52 * b.power * swing - 7 * prep);
+    const target = Math.max(prep * 0.18, strength * (0.16 + 0.42 * Math.sin(Math.min(1, age * 4) * Math.PI)));
     const dt = Math.max(0, t - (b.time ?? t));
     b.time = t;
-    b.rise += (target - b.rise) * (1 - Math.exp(-dt * 36));
+    b.rise += (target - b.rise) * (1 - Math.exp(-dt * 34));
     const rise = still.matches || (age >= 1.5 && !prep) ? 0 : b.rise;
-    const index = Math.round((angle + 14) / 2);
-    const x = b.x, y = b.y - d * rise;
-    const image = () => ctx.drawImage(atlas, index % 8 * 288, Math.floor(index / 8) * 416, 288,416,
-      -d * 144/221, -d * 367/221, d * 288/221, d * 416/221);
-    // A faint inverted image on the lacquer, and contact shadows which
-    // soften and open as the instrument clears the table.
-    ctx.save();
-    ctx.translate(x, b.y + d * rise);
-    ctx.scale(1,-.85);
-    ctx.globalAlpha = (b.back ? .075 : .2) * (1 - rise);
-    image();
-    ctx.restore();
-    glow(x, b.y, d*.87, d*.156, "#080200", .96-rise);
-    glow(x, b.y, d*.63, d*.095, "#050100", Math.max(0,1-rise*4));
-    if (strength > .015) {
+    const h = b.size, w = h * sprite.naturalWidth / sprite.naturalHeight;
+    const x = b.x, y = b.y - h * rise;
+    glow(x, b.y + 1, w * 0.55, h * 0.08, "#050302", 0.55 * (1 - rise));
+    if (strength > 0.02) {
       ctx.globalCompositeOperation = "lighter";
-      glow(x, b.y, d*.81, d*.21, "#ff941d", strength*.84);
-      glow(x, y-d*.55, d*.98, d*.96, "#ff9c28", strength*.86);
+      glow(x, y - h * 0.45, w * 0.9, h * 0.55, "#ffbf55", strength * 0.55);
       ctx.globalCompositeOperation = "source-over";
     }
     ctx.save();
     ctx.translate(x, y);
-    image();
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.drawImage(sprite, -w / 2, -h, w, h);
     ctx.restore();
-    if (strength > .02) {
-      ctx.globalCompositeOperation = "lighter";
-      glow(x-d*.26, y-d*.53, d*.4, d*.47, "#ffdf88", strength*.8);
-      ctx.globalCompositeOperation = "source-over";
-    }
-    b.label.style.opacity = Math.max(0, Math.min(1,(b.labelUntil-t)*5));
-    b.g.classList.toggle("rung", age < .6);
+    b.label.style.opacity = Math.max(0, Math.min(1, (b.labelUntil - t) * 5));
+    b.g.classList.toggle("rung", age < 0.6);
+    const lamp = bulbs[b.midi - LOW];
+    const lit = age < 0.9 ? Math.max(0, 1 - age / 0.9) : 0;
+    set(lamp.halo, { r: 2.2 + lit * 4.5, opacity: 0.25 + lit * 0.75 });
+    lamp.g.classList.toggle("on", lit > 0.05);
   }
 
   function draw(ms) {
     frame = 0;
-    if (!visible || !atlases[1].naturalWidth) return;
+    if (!visible) return;
     const t = ms / 1000;
+    const band = tableBand();
+    ctx.clearRect(0, 0, width, height);
+    // A wooden rack on the tartan apron, below the tabletop and its centrepiece.
+    const x = width * band.left, w = width * (band.right - band.left);
+    const y = height * band.rack, h = height * (band.rail - band.rack);
+    ctx.fillStyle = "rgba(28, 16, 10, 0.42)";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "rgba(74, 46, 28, 0.7)";
+    ctx.fillRect(x, y, w, Math.max(2, h * 0.12));
+    ctx.fillStyle = "rgba(16, 10, 6, 0.55)";
+    ctx.fillRect(x, y + h - Math.max(2, h * 0.1), w, Math.max(2, h * 0.1));
+    bells.forEach(b => paintBell(b, t));
+    ringers.forEach(r => {
+      const on = bells.some(b => ownerOf(b.midi) === r.i && (t - b.struck < 0.6 || b.due > t));
+      r.g.classList.toggle("rung", on);
+    });
     const active = bells.some(b => t - b.struck < 1.6 || b.due > t || b.labelUntil > t);
-    ctx.clearRect(0,0,width,height);
-    for (let i = bells.length-1; i >= 0; i--) paint(bells[i], t);
-    for (const b of bulbs) {
-      if (!b.on) continue;
-      const level = Math.min(1, Math.exp((b.on - t) * 3.6));
-      set(b.halo, {r: 6 + level * Math.max(18, width*.028), opacity: level});
-      if (level < .01) b.on = 0;
-    }
     if (active) wake();
   }
 
@@ -155,31 +171,18 @@ const Choir = (() => {
       canvas = host.querySelector("canvas");
       ctx = canvas.getContext("2d");
       svg = host.querySelector("svg");
-      const snow = host.querySelector(".snow");
-      for (let i = 0; i < 34; i++) {
-        const flake = document.createElement("i");
-        flake.style.left = (i * 47 % 92) + "%";
-        flake.style.animationDuration = (6 + i % 8) + "s";
-        flake.style.animationDelay = -i * 1.77 + "s";
-        snow.appendChild(flake);
-      }
-      svg.innerHTML = `<defs><radialGradient id="light">
-        <stop stop-color="#fffde7"/><stop offset=".17" stop-color="#ffdd85" stop-opacity=".9"/>
-        <stop offset=".5" stop-color="#ff941f" stop-opacity=".42"/><stop offset="1" stop-color="#ff7800" stop-opacity="0"/>
-        </radialGradient></defs>
-        <g class="tree">${wide.lights.map(() => '<g class="bulb"><circle r="6" opacity="0" fill="url(#light)"/></g>').join("")}</g>
-        ${wide.candles.map((_,i) => `<g class="flame"><circle style="animation-delay:-${i*.47}s" fill="url(#light)" r="32"/></g>`).join("")}
-        ${bells.map(() => `<g class="ringer" role="button" tabindex="0">
-          <path class="hit" fill="transparent"/><text opacity="0" text-anchor="middle"></text></g>`).join("")}`;
-      bulbs = Array.from(svg.querySelectorAll(".bulb"), g => ({g, halo:g.firstElementChild, on:0}));
-      candles = Array.from(svg.querySelectorAll(".flame"));
+      svg.innerHTML = `<g class="tree"></g>
+        ${RINGERS.map(() => `<g class="ringer" role="button" tabindex="0"><path class="hit" fill="transparent"/></g>`).join("")}
+        ${bells.map(() => `<g class="handbell"><path class="hit" fill="transparent"/><text opacity="0" text-anchor="middle"></text></g>`).join("")}
+        <g class="rank">${bells.map(() => `<g class="bulb"><circle class="halo" r="2.2" opacity=".25" fill="#f0d48a"/></g>`).join("")}</g>`;
+      bulbs = Array.from(svg.querySelectorAll(".bulb"), g => ({ g, halo: g.firstElementChild }));
       svg.querySelectorAll(".ringer").forEach((g, i) => {
-        const b = bells[i];
-        Object.assign(b, {g, hit:g.firstElementChild, label:g.lastElementChild});
-        set(g, {"aria-label": "Ring the bells from " + Arranger.name(b.from) + " to " + Arranger.name(b.to)});
+        const r = ringers[i];
+        Object.assign(r, { g, hit: g.firstElementChild });
+        set(g, { "aria-label": "Ringer " + (i + 1) + ", bells " + Arranger.name(r.spec.from) + " to " + Arranger.name(r.spec.to) });
         const play = () => {
-          tap(b.next);
-          b.next = b.next === b.to ? b.from : b.next+1;
+          tap(r.next);
+          r.next = r.next === r.spec.to ? r.spec.from : r.next + 1;
         };
         g.addEventListener("click", play);
         g.addEventListener("keydown", e => {
@@ -188,25 +191,27 @@ const Choir = (() => {
           if (!e.repeat) play();
         });
       });
-      atlases.forEach(image => { image.onload = wake; });
+      svg.querySelectorAll(".handbell").forEach((g, i) => {
+        const b = bells[i];
+        Object.assign(b, { g, hit: g.firstElementChild, label: g.lastElementChild });
+        set(g, { "aria-label": "Ring the " + Arranger.name(b.midi) + " handbell", role: "button" });
+        g.addEventListener("click", e => { e.stopPropagation(); tap(b.midi); });
+      });
+      sprite.onload = wake;
       new ResizeObserver(layout).observe(host);
       new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }).observe(host);
       layout();
     },
-    lift(midi, lead) {
-      bellFor(midi).due = clock() + lead;
-      wake();
-    },
-    ring(midi, velocity = .8) {
-      const b = bellFor(midi);
+    lift(midi, lead) { bells[midi - LOW].due = clock() + lead; wake(); },
+    ring(midi, velocity = 0.8) {
+      const b = bells[midi - LOW];
       b.struck = clock();
       b.due = -10;
-      b.power = Math.min(1, .53 + velocity * .52);
-      bulbs[midi-ranges[0]].on = b.struck;
+      b.power = Math.min(1, 0.53 + velocity * 0.52);
       wake();
     },
     say(midi) {
-      const b = bellFor(midi);
+      const b = bells[midi - LOW];
       b.label.textContent = Arranger.name(midi);
       b.labelUntil = clock() + 1;
       wake();
@@ -217,7 +222,8 @@ const Choir = (() => {
         b.rise = b.labelUntil = 0;
         b.g.classList.remove("rung");
       });
-      bulbs.forEach(b => { b.on = 0; set(b.halo, {opacity:0,r:6}); });
+      ringers.forEach(r => r.g.classList.remove("rung"));
+      bulbs.forEach(b => { set(b.halo, { opacity: 0.25, r: 2.2 }); b.g.classList.remove("on"); });
       wake();
     }
   };
