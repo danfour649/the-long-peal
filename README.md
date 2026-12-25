@@ -10,8 +10,8 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 
 ## What's on the site
 
-- 37 tuned handbells (C3–C6), synthesised live in the browser from real bell partials — the foundry maths inherited from the original, voiced brighter and shorter for handbells. No recordings.
-- A full concert of **10 carols**, playable straight through (~7 minutes) or one at a time, with the words shown line by line as they're rung, chord pads under the melody, and every bell lighting and swinging as it strikes.
+- 37 tuned handbells (C3–C6), cast in the browser from handbell partials: a clear strike pitch, a quieter hum, harmonic upper tones, and a short clapper. Low bells ring longer; fast notes are damped. No recordings.
+- A full concert of **10 carols**, playable straight through (~7 minutes) or one at a time, with the words shown line by line as they're rung, chord pads under the melody, stereo placement across the choir, and every bell lighting and swinging as it strikes.
 - Tap any bell to ring it yourself.
 
 ## The songs — all old, all public domain, no licence needed
@@ -41,10 +41,10 @@ Anything still in copyright was deliberately left off (e.g. *Carol of the Bells*
 python3 build.py
 ```
 
-That inlines the Radley fonts into `src/page.html` and writes `index.html`.
+That inlines the Radley fonts, the handbell foundry (`src/handbells.js`) and the concert engine (`src/concert.js`) into `src/page.html` and writes `index.html`.
 
 ## Credit & licence
 
-- Original project: [willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal) — "Made by Claude, Anthropic's AI, when told to make whatever it liked over Christmas 2026." The `check/` program and the bell-foundry approach come from there.
+- Original project: [willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal) — "Made by Claude, Anthropic's AI, when told to make whatever it liked over Christmas 2026." The `check/` program and the idea of casting bells from partials come from there. The handbell voicing on this site is its own foundry.
 - Lettering is [Radley](https://fonts.google.com/specimen/Radley) by Vernon Adams, under the SIL Open Font License 1.1 (`OFL.txt`).
 - The carols and these arrangements of them: public domain.

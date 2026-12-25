@@ -109,7 +109,7 @@ footer .in{gap:10px}
   <div class="cols">
     <div><h3>Old words, old tunes</h3><p>Copyright runs out. Everything here was published before 1900 &mdash; most of it long before &mdash; or is traditional music passed hand to hand for centuries. <i>Joy to the World</i> pairs words from 1719 with a tune from 1839. <i>Silent Night</i> was first sung in an Austrian village church on Christmas Eve, 1818. They belong to everybody now, which is rather the point of a carol.</p></div>
     <div><h3>What we left off, on purpose</h3><p>Anything still in copyright: no <i>Carol of the Bells</i> (its famous English words date from 1947), no 20th-century favourites, nothing that would need a performing-rights licence or a publisher&rsquo;s permission. If a song&rsquo;s age was in any doubt, it didn&rsquo;t make the programme.</p></div>
-    <div><h3>How the bells sound</h3><p>There are no recordings. Each handbell is built in your browser from its real partials &mdash; the stack of tones a cast bell actually rings with &mdash; following the same foundry maths as the tower bells in the original <i>Long Peal</i>, voiced brighter and shorter, the way a handbell dies away in a ringer&rsquo;s gloved hand.</p></div>
+    <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser from tuned partials &mdash; a clear strike pitch, a quieter hum an octave below, and a short bronze clapper &mdash; then placed across a stereo choir and a small hall. Low bells ring longer, trebles die sooner, and fast notes are damped the way a ringer&rsquo;s gloved hand would stop them.</p></div>
   </div>
   <table aria-label="Origins of the carols">
     <tr><th>Carol</th><th>Words</th><th>Tune</th><th>Status</th></tr>
@@ -127,209 +127,16 @@ footer .in{gap:10px}
 </div></section>
 
 <footer><div class="in">
-  <p><strong style="color:#fff">The Christmas Handbells</strong> is our fork of <a href="https://github.com/willh258-stack/the-long-peal">The Long Peal</a> by willh258-stack (made by Claude, Christmas 2026), which rings every possible order of twelve tower bells over thirty-eight years — hear the original live at <a href="https://willh258-stack.github.io/the-long-peal/">willh258-stack.github.io/the-long-peal</a>. We kept its foundry &mdash; the way its bells are cast from real partials &mdash; and taught the bells tunes instead. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
+  <p><strong style="color:#fff">The Christmas Handbells</strong> is our fork of <a href="https://github.com/willh258-stack/the-long-peal">The Long Peal</a> by willh258-stack (made by Claude, Christmas 2026), which rings every possible order of twelve tower bells over thirty-eight years — hear the original live at <a href="https://willh258-stack.github.io/the-long-peal/">willh258-stack.github.io/the-long-peal</a>. We kept the idea of casting bells from partials, retuned that foundry for handbells, and taught the bells tunes instead. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
   <p>Lettering is Radley by Vernon Adams, under the SIL Open Font License (see OFL.txt in the repo). The carol arrangements on this page are released to the public domain along with the songs themselves. Nothing is recorded or stored; the bells are synthesised live, in your browser, every time.</p>
 </div></footer>
 
-<script>
-"use strict";
-/* ================= The music =================
-   Notes are [name, beats]. A phrase is one line of words, one chord, and its notes.
-   Chords ring softly underneath at the start of each phrase, low bell first,
-   the way a handbell choir pads under a melody. All tunes traditional / pre-1900. */
-const SONGS = [
-{ title:"God Rest Ye Merry, Gentlemen", year:"Traditional · printed 1833", tempo:104, by:"Traditional English carol",
-  pd:"Traditional — no author to license.",
-  phrases:[
-   {lyric:"God rest ye merry, gentlemen, let nothing you dismay", chord:["A3","E3","A3","C4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
-   {lyric:"Remember Christ our Saviour was born on Christmas Day", chord:["A3","E3","A3","C4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
-   {lyric:"To save us all from Satan's power when we were gone astray", chord:["F3","A3","C4","F4"], notes:[["A4",1],["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",3]]},
-   {lyric:"O tidings of comfort and joy, comfort and joy", chord:["C3","G3","C4","E4"], notes:[["E4",1],["A4",1],["B4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
-   {lyric:"O tidings of comfort and joy", chord:["A3","E3","A3"], notes:[["E4",1],["G4",1],["A4",1],["B4",1],["C5",2],["B4",1],["A4",3]]}
-  ]},
-{ title:"The First Noël", year:"Traditional · printed 1823", tempo:92, by:"Traditional English / French carol",
-  pd:"Traditional — centuries old before it was ever printed.",
-  phrases:[
-   {lyric:"The first Noël the angel did say", chord:["C3","G3","C4","E4"], notes:[["E4",1],["G4",1],["A4",1],["G4",1],["E4",1],["F4",1],["G4",2],["G4",1]]},
-   {lyric:"Was to certain poor shepherds in fields as they lay", chord:["F3","A3","C4","F4"], notes:[["A4",1],["G4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",2],["E4",1]]},
-   {lyric:"In fields where they lay keeping their sheep", chord:["C3","G3","C4","E4"], notes:[["E4",1],["G4",1],["A4",1],["G4",1],["E4",1],["F4",1],["G4",2],["G4",1]]},
-   {lyric:"On a cold winter's night that was so deep", chord:["F3","A3","C4"], notes:[["A4",1],["G4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",3]]},
-   {lyric:"Noël, Noël, Noël, Noël — born is the King of Israel", chord:["G3","B3","D4","G4"], notes:[["D5",1],["C5",1],["B4",1],["C5",1],["D5",2],["B4",1],["A4",1],["B4",1],["C5",1],["A4",1],["G4",1],["A4",1],["B4",1],["G4",3]]}
-  ]},
-{ title:"Deck the Halls", year:"Welsh tune, 16th century · words 1862", tempo:132, by:"Tune: Welsh traditional · Words: Thomas Oliphant",
-  pd:"A 16th-century Welsh tune; the English words are from 1862.",
-  phrases:[
-   {lyric:"Deck the halls with boughs of holly — fa la la la la, la la la la", chord:["C3","G3","C4","E4"], notes:[["C5",1],["B4",.5],["A4",.5],["G4",1],["A4",1],["G4",1],["F4",.5],["E4",.5],["F4",1],["G4",1],["E4",2],["G4",.5],["A4",.5],["G4",.5],["A4",.5],["G4",.5],["F4",.5],["E4",.5],["D4",.5],["C4",1],["D4",1],["E4",1],["C4",2]]},
-   {lyric:"'Tis the season to be jolly — fa la la la la, la la la la", chord:["C3","G3","C4","E4"], notes:[["C5",1],["B4",.5],["A4",.5],["G4",1],["A4",1],["G4",1],["F4",.5],["E4",.5],["F4",1],["G4",1],["E4",2],["G4",.5],["A4",.5],["G4",.5],["A4",.5],["G4",.5],["F4",.5],["E4",.5],["D4",.5],["C4",1],["D4",1],["E4",1],["C4",2]]},
-   {lyric:"Don we now our gay apparel — fa la la, la la la, la la la", chord:["F3","A3","C4","F4"], notes:[["C5",1],["B4",.5],["A4",.5],["G4",1],["A4",1],["G4",1],["F4",.5],["E4",.5],["F4",1],["G4",1],["E4",2],["A4",1],["B4",1],["C5",1],["A4",1],["B4",1],["C5",1],["D5",1],["E5",1]]},
-   {lyric:"Troll the ancient Yuletide carol — fa la la la la, la la la la", chord:["C3","G3","C4","E4"], notes:[["F5",.5],["E5",.5],["D5",.5],["C5",.5],["B4",1],["A4",1],["B4",1],["G4",2],["G4",.5],["A4",.5],["G4",.5],["A4",.5],["G4",.5],["F4",.5],["E4",.5],["D4",.5],["C4",1],["D4",1],["E4",1],["C4",2]]}
-  ]},
-{ title:"O Come, All Ye Faithful", year:"c. 1743", tempo:100, by:"John Francis Wade",
-  pd:"Written about 1743 — older than copyright itself in most of the world.",
-  phrases:[
-   {lyric:"O come, all ye faithful, joyful and triumphant", chord:["G3","B3","D4","G4"], notes:[["G4",1],["D4",1],["G4",1],["B4",1],["A4",1],["G4",1],["E4",1],["D4",2],["G4",1]]},
-   {lyric:"O come ye, O come ye to Bethlehem", chord:["D3","A3","D4","F#4"], notes:[["A4",1],["D4",1],["A4",1],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",1],["D4",2]]},
-   {lyric:"Come and behold Him, born the King of angels", chord:["G3","B3","D4","G4"], notes:[["B4",1],["E4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",1],["D4",2]]},
-   {lyric:"O come, let us adore Him, O come, let us adore Him", chord:["C3","G3","C4","E4"], notes:[["G4",1],["B4",1],["A4",1],["G4",1],["E4",1],["D4",2],["G4",1],["B4",1],["A4",1],["G4",1],["E4",1],["D4",2]]},
-   {lyric:"O come, let us adore Him — Christ the Lord", chord:["G3","B3","D4"], notes:[["G4",1],["B4",1],["A4",1],["G4",1],["F#4",1],["G4",3]]}
-  ]},
-{ title:"Angels We Have Heard on High", year:"Traditional French · trans. 1862", tempo:116, by:"Traditional French carol (Gloria)",
-  pd:"A traditional French carol; the English translation is from 1862.",
-  phrases:[
-   {lyric:"Angels we have heard on high, sweetly singing o'er the plains", chord:["G3","B3","D4","G4"], notes:[["D5",1.5],["B4",.5],["G4",1],["B4",1],["D5",2],["D5",1.5],["B4",.5],["G4",1],["B4",1],["D5",2]]},
-   {lyric:"And the mountains in reply, echoing their joyous strains", chord:["C3","G3","C4","E4"], notes:[["E5",1.5],["C5",.5],["A4",1],["C5",1],["E5",2],["E5",1.5],["C5",.5],["A4",1],["C5",1],["E5",2]]},
-   {lyric:"Gloria in excelsis Deo!", chord:["G3","D4","G4","B4"], notes:[["D5",1],["C5",.5],["B4",.5],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["B4",1],["G4",1],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["G4",2]]},
-   {lyric:"Gloria in excelsis Deo!", chord:["G3","B3","D4"], notes:[["D5",1],["C5",.5],["B4",.5],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["B4",1],["G4",1],["A4",1],["B4",1],["D5",1],["G4",2]]}
-  ]},
-{ title:"Joy to the World", year:"Words 1719 · tune 1839", tempo:120, by:"Words: Isaac Watts · Tune: Lowell Mason, after Handel",
-  pd:"Words from 1719, tune from 1839 — both long in the public domain.",
-  phrases:[
-   {lyric:"Joy to the world! The Lord is come — let earth receive her King", chord:["C3","G3","C4","E4"], notes:[["C5",1],["B4",.5],["A4",.5],["G4",1],["F4",1],["E4",1],["D4",1],["C4",1],["G4",1],["A4",1],["A4",1],["B4",1],["B4",1],["C5",2]]},
-   {lyric:"Let every heart prepare Him room, and heaven and nature sing", chord:["C3","G3","C4","E4"], notes:[["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1]]},
-   {lyric:"And heaven and nature sing, and heaven and nature sing", chord:["F3","A3","C4","F4"], notes:[["D4",1],["D4",1],["E4",1],["F4",1],["F4",1],["E4",1],["D4",1],["D4",1],["E4",1],["F4",1],["E4",1],["D4",1],["C4",1]]},
-   {lyric:"And heaven, and heaven and nature sing", chord:["C3","G3","E4"], notes:[["D4",1],["E4",1],["F4",1],["E4",1],["D4",1],["C4",1],["A3",1],["G3",1],["C4",3]]}
-  ]},
-{ title:"Hark! The Herald Angels Sing", year:"Words 1739 · tune 1840", tempo:108, by:"Words: Charles Wesley · Tune: Felix Mendelssohn",
-  pd:"Wesley's words are from 1739; Mendelssohn's tune from 1840.",
-  phrases:[
-   {lyric:"Hark! The herald angels sing: Glory to the newborn King", chord:["G3","B3","D4","G4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",2],["A4",1],["B4",1],["C5",1.5],["C5",.5],["B4",1],["A4",2]]},
-   {lyric:"Peace on earth and mercy mild, God and sinners reconciled", chord:["G3","B3","D4","G4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",2],["A4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2]]},
-   {lyric:"Joyful, all ye nations, rise, join the triumph of the skies", chord:["C3","G3","C4","E4"], notes:[["D5",1],["D5",1],["G5",1.5],["F#5",.5],["E5",1],["D5",2],["C5",1],["C5",1],["E5",1.5],["D5",.5],["C5",1],["B4",2]]},
-   {lyric:"With the angelic host proclaim: Christ is born in Bethlehem", chord:["D3","A3","D4","F#4"], notes:[["A4",1],["D5",1],["D5",1.5],["C5",.5],["B4",1],["A4",2],["G4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2]]},
-   {lyric:"Hark! The herald angels sing: Glory to the newborn King", chord:["G3","B3","D4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",1],["A4",1],["B4",1],["G4",3]]}
-  ]},
-{ title:"Silent Night", year:"1816 / 1818", tempo:76, by:"Words: Joseph Mohr · Music: Franz Gruber",
-  pd:"First performed on Christmas Eve 1818 in Oberndorf, Austria.",
-  phrases:[
-   {lyric:"Silent night, holy night", chord:["C3","G3","C4","E4"], notes:[["G4",1.5],["A4",.5],["G4",1],["E4",3],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
-   {lyric:"All is calm, all is bright", chord:["F3","A3","C4","F4"], notes:[["D5",2],["D5",1],["B4",3],["C5",2],["C5",1],["G4",3]]},
-   {lyric:"Round yon Virgin, Mother and Child", chord:["C3","G3","C4","E4"], notes:[["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
-   {lyric:"Holy Infant, so tender and mild", chord:["C3","G3","C4","E4"], notes:[["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
-   {lyric:"Sleep in heavenly peace, sleep in heavenly peace", chord:["G3","B3","D4","G4"], notes:[["D5",2],["D5",1],["F5",1.5],["D5",.5],["B4",1],["C5",3],["E5",1],["C5",1.5],["G4",.5],["E4",1],["G4",1.5],["F4",.5],["D4",1],["C4",3]]}
-  ]},
-{ title:"We Three Kings", year:"1857", tempo:96, by:"John Henry Hopkins Jr.",
-  pd:"Words and music both from 1857.",
-  phrases:[
-   {lyric:"We three kings of Orient are, bearing gifts we traverse afar", chord:["E3","B3","E4","G4"], notes:[["E4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2],["E4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2]]},
-   {lyric:"Field and fountain, moor and mountain, following yonder star", chord:["E3","B3","E4","G4"], notes:[["G4",1],["A4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2],["E4",1],["F4",1],["G4",1],["A4",1],["G4",1],["E4",3]]},
-   {lyric:"O star of wonder, star of night, star with royal beauty bright", chord:["B3","D4","F#4","B4"], notes:[["B4",1],["B4",1],["B4",1],["B4",1],["A4",1],["G4",1],["A4",1],["B4",2],["B4",1],["B4",1],["B4",1],["B4",1],["A4",1],["G4",1],["A4",1],["B4",2]]},
-   {lyric:"Westward leading, still proceeding, guide us to thy perfect light", chord:["G3","B3","D4","G4"], notes:[["G4",1],["G4",1],["A4",1],["A4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",3]]}
-  ]},
-{ title:"Jingle Bells", year:"1857", tempo:144, by:"James Lord Pierpont",
-  pd:"Published in Boston in 1857 as 'The One Horse Open Sleigh'.",
-  phrases:[
-   {lyric:"Jingle bells, jingle bells, jingle all the way", chord:["C3","G3","C4","E4"], notes:[["E4",1],["E4",1],["E4",2],["E4",1],["E4",1],["E4",2],["E4",1],["G4",1],["C4",1.5],["D4",.5],["E4",4]]},
-   {lyric:"Oh, what fun it is to ride in a one-horse open sleigh — hey!", chord:["F3","A3","C4","F4"], notes:[["F4",1],["F4",1],["F4",1.5],["F4",.5],["F4",1],["E4",1],["E4",1],["E4",.5],["E4",.5],["E4",1],["D4",1],["D4",1],["E4",1],["D4",2],["G4",2]]},
-   {lyric:"Jingle bells, jingle bells, jingle all the way", chord:["C3","G3","C4","E4"], notes:[["E4",1],["E4",1],["E4",2],["E4",1],["E4",1],["E4",2],["E4",1],["G4",1],["C4",1.5],["D4",.5],["E4",4]]},
-   {lyric:"Oh, what fun it is to ride in a one-horse open sleigh", chord:["G3","B3","D4","G4"], notes:[["F4",1],["F4",1],["F4",1.5],["F4",.5],["F4",1],["E4",1],["E4",1],["E4",.5],["E4",.5],["G4",1],["G4",1],["F4",1],["D4",1],["C4",4]]}
-  ]}
-];
-
-/* ================= The bells ================= */
-const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-const midi = n => { const m=/^([A-G]#?)(\d)$/.exec(n); return (parseInt(m[2])+1)*12 + NAMES.indexOf(m[1]); };
-const freq = m => 440*Math.pow(2,(m-69)/12);
-const bellsEl=document.getElementById('bells'), bellEls={};
-for(let m=midi("C3"); m<=midi("C6"); m++){
-  const name=NAMES[m%12]+(Math.floor(m/12)-1), size=58-((m-midi("C3"))*1.0);
-  const b=document.createElement('button'); b.type="button"; b.className="bell"; b.title="Ring the "+name+" handbell"; b.setAttribute("aria-label","Ring the "+name+" handbell");
-  b.innerHTML=`<svg viewBox="0 0 60 64" style="height:${Math.max(30,size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
-  b.addEventListener('click',()=>{ ensureCtx(); ring(name,ctx.currentTime+.01,1); flash(name); });
-  bellsEl.appendChild(b); bellEls[name]=b;
-}
-function flash(name){ const el=bellEls[name]; if(!el) return; el.classList.remove('rung'); void el.offsetWidth; el.classList.add('rung'); }
-
-/* Handbell voice: bright partial stack, fast attack, a few seconds of decay —
-   the foundry idea from The Long Peal, voiced for handbells instead of tower bells. */
-let ctx=null, master=null;
-function ensureCtx(){
-  if(ctx) { if(ctx.state==="suspended") ctx.resume(); return; }
-  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
-  master=ctx.createGain(); master.gain.value=.9;
-  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-12; comp.ratio.value=5; comp.attack.value=.004; comp.release.value=.22;
-  /* a little hall: generated impulse, no recordings */
-  const len=ctx.sampleRate*1.8, ir=ctx.createBuffer(2,len,ctx.sampleRate);
-  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)*.5; }
-  const verb=ctx.createConvolver(); verb.buffer=ir; const wet=ctx.createGain(); wet.gain.value=.33;
-  master.connect(comp); master.connect(verb); verb.connect(wet); wet.connect(comp); comp.connect(ctx.destination);
-}
-const PARTIALS=[[1,1,3.2],[2.01,.55,2.2],[2.74,.32,1.5],[3.76,.18,1.0],[5.43,.08,.6]];
-function ring(name,when,vel){
-  if(!ctx) return; const f=freq(midi(name));
-  const out=ctx.createGain(); out.gain.value=vel; out.connect(master);
-  for(const [r,g,t60] of PARTIALS){
-    const o=ctx.createOscillator(), og=ctx.createGain();
-    o.type="sine"; o.frequency.value=f*r*(1+(Math.random()-.5)*.0006);
-    og.gain.setValueAtTime(g,when); og.gain.exponentialRampToValueAtTime(.0001,when+t60);
-    o.connect(og); og.connect(out); o.start(when); o.stop(when+t60+.1);
-  }
-  const at=ctx.createOscillator(), ag=ctx.createGain(); /* the strike */
-  at.type="triangle"; at.frequency.value=f*7.1; ag.gain.setValueAtTime(.12*vel,when); ag.gain.exponentialRampToValueAtTime(.0001,when+.05);
-  at.connect(ag); ag.connect(out); at.start(when); at.stop(when+.07);
-}
-
-/* ================= The concert ================= */
-let playing=false, paused=false, timer=null, queue=[], qpos=0, songIdx=-1, concert=false, startedAt=0, totalBeats=0, doneBeats=0;
-const $=id=>document.getElementById(id);
-const cardsEl=$('cards');
-SONGS.forEach((s,i)=>{
-  const beats=s.phrases.reduce((a,p)=>a+p.notes.reduce((x,n)=>x+n[1],0),0);
-  const mins=Math.round(beats/s.tempo*60);
-  const c=document.createElement('div'); c.className="card"; c.id="card"+i;
-  c.innerHTML=`<h3>${i+1}. ${s.title}</h3><p class="meta">${s.by}<br>${s.year} · about ${Math.floor(mins/60)}:${String(mins%60).padStart(2,"0")}</p><p class="pd">${s.pd}</p><button class="btn play" type="button">Ring this carol</button>`;
-  c.querySelector('button').addEventListener('click',()=>startSong(i,false));
-  cardsEl.appendChild(c);
-});
-function buildQueue(i){
-  const s=SONGS[i], spb=60/s.tempo, q=[]; let t=0;
-  s.phrases.forEach(p=>{
-    q.push({at:t, lyric:p.lyric});
-    p.chord.forEach((n,k)=>q.push({at:t+k*.09, note:n, vel:.34, chord:true}));
-    p.notes.forEach(([n,b])=>{ q.push({at:t, note:n, vel:.95}); t+=b*spb; });
-    t+=spb*.6; /* a breath between lines */
-  });
-  return {q, dur:t, beats:s.phrases.reduce((a,p)=>a+p.notes.reduce((x,n)=>x+n[1],0),0)};
-}
-function startSong(i,inConcert){
-  ensureCtx(); stop(false);
-  songIdx=i; concert=inConcert; const s=SONGS[i], built=buildQueue(i);
-  queue=built.q; totalBeats=built.dur; qpos=0; playing=true; paused=false; startedAt=performance.now();
-  document.querySelectorAll('.card').forEach(c=>c.classList.remove('playing')); $('card'+i).classList.add('playing');
-  $('songtitle').textContent=s.title+" — "+s.year;
-  $('nowline').textContent="Now ringing: "+s.title+" ("+s.by+")";
-  $('lyric').textContent=s.phrases[0].lyric;
-  $('concert').hidden=true; $('pause').hidden=false; $('stop').hidden=false; $('pause').textContent="Pause";
-  tick();
-}
-let frozenElapsed=0;
-function tick(){
-  if(!playing) return;
-  const elapsed=(performance.now()-startedAt)/1000; frozenElapsed=elapsed;
-  while(qpos<queue.length && queue[qpos].at<=elapsed){
-    const ev=queue[qpos++];
-    if(ev.lyric){ $('lyric').textContent=ev.lyric; }
-    else { ring(ev.note, ctx.currentTime+.01, ev.vel); flash(ev.note); }
-  }
-  $('bar').style.width=Math.min(100,elapsed/totalBeats*100)+"%";
-  if(elapsed>=totalBeats+.8){
-    if(concert && songIdx<SONGS.length-1){ startSong(songIdx+1,true); return; }
-    stop(true); $('nowline').textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
-    $('lyric').textContent="— Merry Christmas —"; return;
-  }
-  timer=requestAnimationFrame(tick);
-}
-function stop(finished){
-  playing=false; paused=false; if(timer) cancelAnimationFrame(timer);
-  $('concert').hidden=false; $('pause').hidden=true; $('stop').hidden=true;
-  if(!finished){ $('bar').style.width="0%"; document.querySelectorAll('.card').forEach(c=>c.classList.remove('playing')); }
-}
-$('concert').addEventListener('click',()=>startSong(0,true));
-$('stop').addEventListener('click',()=>{ stop(false); $('nowline').textContent="Stopped. The bells are waiting."; $('lyric').textContent="—"; $('songtitle').textContent="The Choir of Thirty-Seven Bells"; });
-$('pause').addEventListener('click',()=>{
-  if(!playing) return;
-  if(!paused){ paused=true; cancelAnimationFrame(timer); if(ctx) ctx.suspend(); $('pause').textContent="Resume"; }
-  else { paused=false; if(ctx) ctx.resume(); startedAt=performance.now()-frozenElapsed*1000; $('pause').textContent="Pause"; tick(); }
-});
+<script id="foundry">
+<!--HANDBELLS-->
 </script>
+<script>
+<!--CONCERT-->
+</script>
+
 </body>
 </html>

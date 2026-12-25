@@ -110,7 +110,7 @@ footer .in{gap:10px}
   <div class="cols">
     <div><h3>Old words, old tunes</h3><p>Copyright runs out. Everything here was published before 1900 &mdash; most of it long before &mdash; or is traditional music passed hand to hand for centuries. <i>Joy to the World</i> pairs words from 1719 with a tune from 1839. <i>Silent Night</i> was first sung in an Austrian village church on Christmas Eve, 1818. They belong to everybody now, which is rather the point of a carol.</p></div>
     <div><h3>What we left off, on purpose</h3><p>Anything still in copyright: no <i>Carol of the Bells</i> (its famous English words date from 1947), no 20th-century favourites, nothing that would need a performing-rights licence or a publisher&rsquo;s permission. If a song&rsquo;s age was in any doubt, it didn&rsquo;t make the programme.</p></div>
-    <div><h3>How the bells sound</h3><p>There are no recordings. Each handbell is built in your browser from its real partials &mdash; the stack of tones a cast bell actually rings with &mdash; following the same foundry maths as the tower bells in the original <i>Long Peal</i>, voiced brighter and shorter, the way a handbell dies away in a ringer&rsquo;s gloved hand.</p></div>
+    <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser from tuned partials &mdash; a clear strike pitch, a quieter hum an octave below, and a short bronze clapper &mdash; then placed across a stereo choir and a small hall. Low bells ring longer, trebles die sooner, and fast notes are damped the way a ringer&rsquo;s gloved hand would stop them.</p></div>
   </div>
   <table aria-label="Origins of the carols">
     <tr><th>Carol</th><th>Words</th><th>Tune</th><th>Status</th></tr>
@@ -128,10 +128,126 @@ footer .in{gap:10px}
 </div></section>
 
 <footer><div class="in">
-  <p><strong style="color:#fff">The Christmas Handbells</strong> is our fork of <a href="https://github.com/willh258-stack/the-long-peal">The Long Peal</a> by willh258-stack (made by Claude, Christmas 2026), which rings every possible order of twelve tower bells over thirty-eight years — hear the original live at <a href="https://willh258-stack.github.io/the-long-peal/">willh258-stack.github.io/the-long-peal</a>. We kept its foundry &mdash; the way its bells are cast from real partials &mdash; and taught the bells tunes instead. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
+  <p><strong style="color:#fff">The Christmas Handbells</strong> is our fork of <a href="https://github.com/willh258-stack/the-long-peal">The Long Peal</a> by willh258-stack (made by Claude, Christmas 2026), which rings every possible order of twelve tower bells over thirty-eight years — hear the original live at <a href="https://willh258-stack.github.io/the-long-peal/">willh258-stack.github.io/the-long-peal</a>. We kept the idea of casting bells from partials, retuned that foundry for handbells, and taught the bells tunes instead. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
   <p>Lettering is Radley by Vernon Adams, under the SIL Open Font License (see OFL.txt in the repo). The carol arrangements on this page are released to the public domain along with the songs themselves. Nothing is recorded or stored; the bells are synthesised live, in your browser, every time.</p>
 </div></footer>
 
+<script id="foundry">
+/* ---------- Handbell foundry ----------
+   Each of the 37 bells (C3–C6) is cast once into a buffer: a tuned prime, a quieter
+   hum an octave below, harmonic upper partials, a light pair-beat, and a short
+   clapper strike. Low bells ring longer; trebles die sooner, the way real
+   handbells do. A stereo hall impulse is built the same way — early reflections,
+   then a darkening tail. No recordings. */
+const HandbellFoundry = (() => {
+  const RATE = 44100, LOW = 48, HIGH = 84;                 // MIDI C3 .. C6
+
+  function dice(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function addPartial(s, sr, freq, amp, t60, phase) {
+    if (freq < 20 || freq > sr * 0.45 || amp < 1e-5) return;
+    const w = 2 * Math.PI * freq / sr;
+    const decay = Math.pow(10, -3 / (t60 * sr));
+    const c1 = 2 * decay * Math.cos(w), c2 = decay * decay;
+    const stop = Math.min(s.length, Math.max(1, Math.floor(Math.log(1e-5 / amp) / Math.log(decay))));
+    let y1 = amp * Math.sin(phase);
+    let y2 = amp * Math.sin(phase - w) / decay;
+    for (let n = 0; n < stop; n++) {
+      s[n] += y1;
+      const y = c1 * y1 - c2 * y2;
+      y2 = y1; y1 = y;
+    }
+  }
+
+  function castHandbell(midi, sr = RATE) {
+    const f0 = 440 * Math.pow(2, (midi - 69) / 12);
+    const u = (midi - LOW) / (HIGH - LOW);                 // 0 = C3, 1 = C6
+    const rnd = dice(9001 + midi * 97);
+    const ring = 1.28 - 0.64 * u;
+    const len = Math.floor(sr * Math.min(5.4, 1.55 + 3.7 * ring));
+    const s = new Float64Array(len);
+    const hum = 0.15 - 0.05 * u;                                  // present, but the prime still names the pitch
+    const bright = 0.78 + 0.34 * u;
+    // ratio to the strike pitch, loudness, seconds to fall 60 dB at mid size
+    const partials = [
+      [0.500, hum, 5.8],                                   // hum
+      [1.000, 1.00, 3.85],                                 // prime — the named pitch
+      [1.0024, 0.16, 4.3],                                 // slow pair, gentle shimmer
+      [1.189, 0.055 * bright, 1.65],                       // tierce, kept quiet so the bell stays sweet
+      [1.498, 0.080 * bright, 1.45],                       // quint
+      [2.000, 0.320 * bright, 2.25],                       // nominal
+      [2.007, 0.090, 2.70],
+      [2.997, 0.130 * bright, 1.15],
+      [4.012, 0.055 * bright, 0.72],
+      [5.030, 0.032 * bright, 0.46],
+      [6.070, 0.018 * bright, 0.30],
+      [8.110, 0.010 * bright, 0.18]
+    ];
+    for (const [ratio, amp, t60] of partials) {
+      const f = f0 * ratio * (1 + (rnd() - 0.5) * 0.0007);
+      const T = t60 * ring * (0.94 + rnd() * 0.12);
+      addPartial(s, sr, f, amp, T, rnd() * Math.PI * 2);
+    }
+    // leather-and-bronze clapper: a few milliseconds of filtered strike
+    const lo = Math.exp(-2 * Math.PI * (1800 + 2200 * u) / sr);
+    const hi = Math.exp(-2 * Math.PI * (5200 + 2800 * u) / sr);
+    let a = 0, b = 0;
+    const clickN = Math.floor(sr * 0.03), clickTau = sr * (0.0055 - 0.002 * u);
+    for (let n = 0; n < clickN; n++) {
+      const x = (rnd() * 2 - 1) * Math.exp(-n / clickTau);
+      a = a * hi + x * (1 - hi);
+      b = b * lo + a * (1 - lo);
+      s[n] += (a - b) * (0.55 + 0.2 * u);
+    }
+    const attack = Math.floor(sr * 0.0022), tail = Math.floor(sr * 0.12);
+    for (let n = 0; n < attack; n++) s[n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / attack);
+    for (let n = 0; n < tail; n++) s[len - 1 - n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / tail);
+    let peak = 1e-9;
+    for (let n = 0; n < len; n++) peak = Math.max(peak, Math.abs(s[n]));
+    const out = new Float32Array(len), g = 0.68 / peak;
+    for (let n = 0; n < len; n++) out[n] = s[n] * g;
+    return out;
+  }
+
+  function placeHall(sr = RATE) {
+    const seconds = 2.15, n = Math.floor(sr * seconds), out = [];
+    const taps = [[0.011, 0.42], [0.019, 0.33], [0.029, 0.27], [0.041, 0.20], [0.063, 0.14], [0.089, 0.09]];
+    for (let c = 0; c < 2; c++) {
+      const rnd = dice(1730 + c * 19), h = new Float32Array(n);
+      let lp = 0, dc = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const bright = 0.16 + 0.52 * Math.exp(-t * 2.4);
+        const k = Math.exp(-2 * Math.PI * (1800 + 5200 * bright) / sr);
+        lp = lp * k + (rnd() * 2 - 1) * (1 - k);
+        dc = dc * 0.995 + lp * 0.005;
+        const grow = 1 - Math.exp(-t / 0.018);
+        h[i] = (lp - dc) * grow * Math.pow(10, -3 * t / 1.55);
+      }
+      for (const [at, g] of taps) {
+        const i = Math.floor(sr * at * (1 + (c ? 0.045 : -0.03) + (rnd() - 0.5) * 0.04));
+        for (let j = 0; j < 56 && i + j < n; j++) h[i + j] += (c ? -1 : 1) * g * (rnd() * 2 - 1) * Math.exp(-j / 10);
+      }
+      let e = 0;
+      for (let i = 0; i < n; i++) e += h[i] * h[i];
+      const norm = 1 / Math.sqrt(e);
+      for (let i = 0; i < n; i++) h[i] *= norm;
+      out.push(h);
+    }
+    return out;
+  }
+
+  return { RATE, LOW, HIGH, castHandbell, placeHall };
+})();
+</script>
 <script>
 "use strict";
 /* ================= The music =================
@@ -142,11 +258,11 @@ const SONGS = [
 { title:"God Rest Ye Merry, Gentlemen", year:"Traditional · printed 1833", tempo:104, by:"Traditional English carol",
   pd:"Traditional — no author to license.",
   phrases:[
-   {lyric:"God rest ye merry, gentlemen, let nothing you dismay", chord:["A3","E3","A3","C4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
-   {lyric:"Remember Christ our Saviour was born on Christmas Day", chord:["A3","E3","A3","C4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
+   {lyric:"God rest ye merry, gentlemen, let nothing you dismay", chord:["E3","A3","C4","E4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
+   {lyric:"Remember Christ our Saviour was born on Christmas Day", chord:["E3","A3","C4","E4"], notes:[["E4",1],["A4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
    {lyric:"To save us all from Satan's power when we were gone astray", chord:["F3","A3","C4","F4"], notes:[["A4",1],["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",3]]},
    {lyric:"O tidings of comfort and joy, comfort and joy", chord:["C3","G3","C4","E4"], notes:[["E4",1],["A4",1],["B4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1],["F4",1],["E4",1],["D4",1],["E4",1],["A4",3]]},
-   {lyric:"O tidings of comfort and joy", chord:["A3","E3","A3"], notes:[["E4",1],["G4",1],["A4",1],["B4",1],["C5",2],["B4",1],["A4",3]]}
+   {lyric:"O tidings of comfort and joy", chord:["E3","A3","C4","E4"], notes:[["E4",1],["G4",1],["A4",1],["B4",1],["C5",2],["B4",1],["A4",3]]}
   ]},
 { title:"The First Noël", year:"Traditional · printed 1823", tempo:92, by:"Traditional English / French carol",
   pd:"Traditional — centuries old before it was ever printed.",
@@ -154,7 +270,7 @@ const SONGS = [
    {lyric:"The first Noël the angel did say", chord:["C3","G3","C4","E4"], notes:[["E4",1],["G4",1],["A4",1],["G4",1],["E4",1],["F4",1],["G4",2],["G4",1]]},
    {lyric:"Was to certain poor shepherds in fields as they lay", chord:["F3","A3","C4","F4"], notes:[["A4",1],["G4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",2],["E4",1]]},
    {lyric:"In fields where they lay keeping their sheep", chord:["C3","G3","C4","E4"], notes:[["E4",1],["G4",1],["A4",1],["G4",1],["E4",1],["F4",1],["G4",2],["G4",1]]},
-   {lyric:"On a cold winter's night that was so deep", chord:["F3","A3","C4"], notes:[["A4",1],["G4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",3]]},
+   {lyric:"On a cold winter's night that was so deep", chord:["F3","A3","C4","F4"], notes:[["A4",1],["G4",1],["A4",1],["C5",1],["B4",1],["A4",1],["G4",3]]},
    {lyric:"Noël, Noël, Noël, Noël — born is the King of Israel", chord:["G3","B3","D4","G4"], notes:[["D5",1],["C5",1],["B4",1],["C5",1],["D5",2],["B4",1],["A4",1],["B4",1],["C5",1],["A4",1],["G4",1],["A4",1],["B4",1],["G4",3]]}
   ]},
 { title:"Deck the Halls", year:"Welsh tune, 16th century · words 1862", tempo:132, by:"Tune: Welsh traditional · Words: Thomas Oliphant",
@@ -172,7 +288,7 @@ const SONGS = [
    {lyric:"O come ye, O come ye to Bethlehem", chord:["D3","A3","D4","F#4"], notes:[["A4",1],["D4",1],["A4",1],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",1],["D4",2]]},
    {lyric:"Come and behold Him, born the King of angels", chord:["G3","B3","D4","G4"], notes:[["B4",1],["E4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",1],["D4",2]]},
    {lyric:"O come, let us adore Him, O come, let us adore Him", chord:["C3","G3","C4","E4"], notes:[["G4",1],["B4",1],["A4",1],["G4",1],["E4",1],["D4",2],["G4",1],["B4",1],["A4",1],["G4",1],["E4",1],["D4",2]]},
-   {lyric:"O come, let us adore Him — Christ the Lord", chord:["G3","B3","D4"], notes:[["G4",1],["B4",1],["A4",1],["G4",1],["F#4",1],["G4",3]]}
+   {lyric:"O come, let us adore Him — Christ the Lord", chord:["G3","B3","D4","G4"], notes:[["G4",1],["B4",1],["A4",1],["G4",1],["F#4",1],["G4",3]]}
   ]},
 { title:"Angels We Have Heard on High", year:"Traditional French · trans. 1862", tempo:116, by:"Traditional French carol (Gloria)",
   pd:"A traditional French carol; the English translation is from 1862.",
@@ -180,7 +296,7 @@ const SONGS = [
    {lyric:"Angels we have heard on high, sweetly singing o'er the plains", chord:["G3","B3","D4","G4"], notes:[["D5",1.5],["B4",.5],["G4",1],["B4",1],["D5",2],["D5",1.5],["B4",.5],["G4",1],["B4",1],["D5",2]]},
    {lyric:"And the mountains in reply, echoing their joyous strains", chord:["C3","G3","C4","E4"], notes:[["E5",1.5],["C5",.5],["A4",1],["C5",1],["E5",2],["E5",1.5],["C5",.5],["A4",1],["C5",1],["E5",2]]},
    {lyric:"Gloria in excelsis Deo!", chord:["G3","D4","G4","B4"], notes:[["D5",1],["C5",.5],["B4",.5],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["B4",1],["G4",1],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["G4",2]]},
-   {lyric:"Gloria in excelsis Deo!", chord:["G3","B3","D4"], notes:[["D5",1],["C5",.5],["B4",.5],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["B4",1],["G4",1],["A4",1],["B4",1],["D5",1],["G4",2]]}
+   {lyric:"Gloria in excelsis Deo!", chord:["G3","B3","D4","G4"], notes:[["D5",1],["C5",.5],["B4",.5],["A4",.5],["B4",.5],["C5",.5],["D5",.5],["B4",1],["G4",1],["A4",1],["B4",1],["D5",1],["G4",2]]}
   ]},
 { title:"Joy to the World", year:"Words 1719 · tune 1839", tempo:120, by:"Words: Isaac Watts · Tune: Lowell Mason, after Handel",
   pd:"Words from 1719, tune from 1839 — both long in the public domain.",
@@ -188,7 +304,7 @@ const SONGS = [
    {lyric:"Joy to the world! The Lord is come — let earth receive her King", chord:["C3","G3","C4","E4"], notes:[["C5",1],["B4",.5],["A4",.5],["G4",1],["F4",1],["E4",1],["D4",1],["C4",1],["G4",1],["A4",1],["A4",1],["B4",1],["B4",1],["C5",2]]},
    {lyric:"Let every heart prepare Him room, and heaven and nature sing", chord:["C3","G3","C4","E4"], notes:[["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1],["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",1],["G4",1],["F4",1],["E4",1]]},
    {lyric:"And heaven and nature sing, and heaven and nature sing", chord:["F3","A3","C4","F4"], notes:[["D4",1],["D4",1],["E4",1],["F4",1],["F4",1],["E4",1],["D4",1],["D4",1],["E4",1],["F4",1],["E4",1],["D4",1],["C4",1]]},
-   {lyric:"And heaven, and heaven and nature sing", chord:["C3","G3","E4"], notes:[["D4",1],["E4",1],["F4",1],["E4",1],["D4",1],["C4",1],["A3",1],["G3",1],["C4",3]]}
+   {lyric:"And heaven, and heaven and nature sing", chord:["C3","G3","C4","E4"], notes:[["D4",1],["E4",1],["F4",1],["E4",1],["D4",1],["C4",1],["A3",1],["G3",1],["C4",3]]}
   ]},
 { title:"Hark! The Herald Angels Sing", year:"Words 1739 · tune 1840", tempo:108, by:"Words: Charles Wesley · Tune: Felix Mendelssohn",
   pd:"Wesley's words are from 1739; Mendelssohn's tune from 1840.",
@@ -197,7 +313,7 @@ const SONGS = [
    {lyric:"Peace on earth and mercy mild, God and sinners reconciled", chord:["G3","B3","D4","G4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",2],["A4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2]]},
    {lyric:"Joyful, all ye nations, rise, join the triumph of the skies", chord:["C3","G3","C4","E4"], notes:[["D5",1],["D5",1],["G5",1.5],["F#5",.5],["E5",1],["D5",2],["C5",1],["C5",1],["E5",1.5],["D5",.5],["C5",1],["B4",2]]},
    {lyric:"With the angelic host proclaim: Christ is born in Bethlehem", chord:["D3","A3","D4","F#4"], notes:[["A4",1],["D5",1],["D5",1.5],["C5",.5],["B4",1],["A4",2],["G4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",2]]},
-   {lyric:"Hark! The herald angels sing: Glory to the newborn King", chord:["G3","B3","D4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",1],["A4",1],["B4",1],["G4",3]]}
+   {lyric:"Hark! The herald angels sing: Glory to the newborn King", chord:["G3","B3","D4","G4"], notes:[["G4",1],["B4",1],["D5",1.5],["D5",.5],["C5",1],["B4",1],["A4",1],["B4",1],["G4",3]]}
   ]},
 { title:"Silent Night", year:"1816 / 1818", tempo:76, by:"Words: Joseph Mohr · Music: Franz Gruber",
   pd:"First performed on Christmas Eve 1818 in Oberndorf, Austria.",
@@ -205,8 +321,8 @@ const SONGS = [
    {lyric:"Silent night, holy night", chord:["C3","G3","C4","E4"], notes:[["G4",1.5],["A4",.5],["G4",1],["E4",3],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
    {lyric:"All is calm, all is bright", chord:["F3","A3","C4","F4"], notes:[["D5",2],["D5",1],["B4",3],["C5",2],["C5",1],["G4",3]]},
    {lyric:"Round yon Virgin, Mother and Child", chord:["C3","G3","C4","E4"], notes:[["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
-   {lyric:"Holy Infant, so tender and mild", chord:["C3","G3","C4","E4"], notes:[["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
-   {lyric:"Sleep in heavenly peace, sleep in heavenly peace", chord:["G3","B3","D4","G4"], notes:[["D5",2],["D5",1],["F5",1.5],["D5",.5],["B4",1],["C5",3],["E5",1],["C5",1.5],["G4",.5],["E4",1],["G4",1.5],["F4",.5],["D4",1],["C4",3]]}
+   {lyric:"Holy Infant, so tender and mild", chord:["G3","B3","D4","G4"], notes:[["A4",2],["A4",1],["C5",1.5],["B4",.5],["A4",1],["G4",1.5],["A4",.5],["G4",1],["E4",3]]},
+   {lyric:"Sleep in heavenly peace, sleep in heavenly peace", chord:["C3","G3","C4","E4"], notes:[["D5",2],["D5",1],["F5",1.5],["D5",.5],["B4",1],["C5",3],["E5",1],["C5",1.5],["G4",.5],["E4",1],["G4",1.5],["F4",.5],["D4",1],["C4",3]]}
   ]},
 { title:"We Three Kings", year:"1857", tempo:96, by:"John Henry Hopkins Jr.",
   pd:"Words and music both from 1857.",
@@ -214,7 +330,7 @@ const SONGS = [
    {lyric:"We three kings of Orient are, bearing gifts we traverse afar", chord:["E3","B3","E4","G4"], notes:[["E4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2],["E4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2]]},
    {lyric:"Field and fountain, moor and mountain, following yonder star", chord:["E3","B3","E4","G4"], notes:[["G4",1],["A4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["E4",2],["E4",1],["F4",1],["G4",1],["A4",1],["G4",1],["E4",3]]},
    {lyric:"O star of wonder, star of night, star with royal beauty bright", chord:["B3","D4","F#4","B4"], notes:[["B4",1],["B4",1],["B4",1],["B4",1],["A4",1],["G4",1],["A4",1],["B4",2],["B4",1],["B4",1],["B4",1],["B4",1],["A4",1],["G4",1],["A4",1],["B4",2]]},
-   {lyric:"Westward leading, still proceeding, guide us to thy perfect light", chord:["G3","B3","D4","G4"], notes:[["G4",1],["G4",1],["A4",1],["A4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",3]]}
+   {lyric:"Westward leading, still proceeding, guide us to thy perfect light", chord:["E3","B3","E4","G4"], notes:[["G4",1],["G4",1],["A4",1],["A4",1],["B4",1],["B4",1],["C5",1],["B4",1],["A4",1],["G4",1],["F#4",1],["E4",3]]}
   ]},
 { title:"Jingle Bells", year:"1857", tempo:144, by:"James Lord Pierpont",
   pd:"Published in Boston in 1857 as 'The One Horse Open Sleigh'.",
@@ -227,110 +343,300 @@ const SONGS = [
 ];
 
 /* ================= The bells ================= */
-const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-const midi = n => { const m=/^([A-G]#?)(\d)$/.exec(n); return (parseInt(m[2])+1)*12 + NAMES.indexOf(m[1]); };
-const freq = m => 440*Math.pow(2,(m-69)/12);
-const bellsEl=document.getElementById('bells'), bellEls={};
-for(let m=midi("C3"); m<=midi("C6"); m++){
-  const name=NAMES[m%12]+(Math.floor(m/12)-1), size=58-((m-midi("C3"))*1.0);
-  const b=document.createElement('button'); b.type="button"; b.className="bell"; b.title="Ring the "+name+" handbell"; b.setAttribute("aria-label","Ring the "+name+" handbell");
-  b.innerHTML=`<svg viewBox="0 0 60 64" style="height:${Math.max(30,size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
-  b.addEventListener('click',()=>{ ensureCtx(); ring(name,ctx.currentTime+.01,1); flash(name); });
-  bellsEl.appendChild(b); bellEls[name]=b;
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const midi = n => { const m = /^([A-G]#?)(\d)$/.exec(n); return (parseInt(m[2], 10) + 1) * 12 + NAMES.indexOf(m[1]); };
+const RATE = HandbellFoundry.RATE;
+const bellsEl = document.getElementById("bells"), bellEls = {};
+for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
+  const name = NAMES[m % 12] + (Math.floor(m / 12) - 1), size = 58 - ((m - HandbellFoundry.LOW) * 1.0);
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "bell"; b.title = "Ring the " + name + " handbell";
+  b.setAttribute("aria-label", "Ring the " + name + " handbell");
+  b.innerHTML = `<svg viewBox="0 0 60 64" style="height:${Math.max(30, size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
+  b.addEventListener("click", () => { ensureCtx(); whenCast(() => { ring(name, ctx.currentTime + 0.012, 0.82); flash(name); }); });
+  bellsEl.appendChild(b); bellEls[name] = b;
 }
-function flash(name){ const el=bellEls[name]; if(!el) return; el.classList.remove('rung'); void el.offsetWidth; el.classList.add('rung'); }
+function flash(name) { const el = bellEls[name]; if (!el) return; el.classList.remove("rung"); void el.offsetWidth; el.classList.add("rung"); }
 
-/* Handbell voice: bright partial stack, fast attack, a few seconds of decay —
-   the foundry idea from The Long Peal, voiced for handbells instead of tower bells. */
-let ctx=null, master=null;
-function ensureCtx(){
-  if(ctx) { if(ctx.state==="suspended") ctx.resume(); return; }
-  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
-  master=ctx.createGain(); master.gain.value=.9;
-  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-12; comp.ratio.value=5; comp.attack.value=.004; comp.release.value=.22;
-  /* a little hall: generated impulse, no recordings */
-  const len=ctx.sampleRate*1.8, ir=ctx.createBuffer(2,len,ctx.sampleRate);
-  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)*.5; }
-  const verb=ctx.createConvolver(); verb.buffer=ir; const wet=ctx.createGain(); wet.gain.value=.33;
-  master.connect(comp); master.connect(verb); verb.connect(wet); wet.connect(comp); comp.connect(ctx.destination);
-}
-const PARTIALS=[[1,1,3.2],[2.01,.55,2.2],[2.74,.32,1.5],[3.76,.18,1.0],[5.43,.08,.6]];
-function ring(name,when,vel){
-  if(!ctx) return; const f=freq(midi(name));
-  const out=ctx.createGain(); out.gain.value=vel; out.connect(master);
-  for(const [r,g,t60] of PARTIALS){
-    const o=ctx.createOscillator(), og=ctx.createGain();
-    o.type="sine"; o.frequency.value=f*r*(1+(Math.random()-.5)*.0006);
-    og.gain.setValueAtTime(g,when); og.gain.exponentialRampToValueAtTime(.0001,when+t60);
-    o.connect(og); og.connect(out); o.start(when); o.stop(when+t60+.1);
+const wobble = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+
+let ctx = null, master = null, dry = null, hall = null, cast = {}, hallIR = null, ready = false, wanting = [];
+const voices = {};
+const foundrySrc = document.getElementById("foundry").textContent;
+
+function takeCast(d) {
+  if (d.hall) hallIR = d.hall;
+  else cast[d.midi] = d.buf;
+  if (!ready && hallIR && Object.keys(cast).length === 37) {
+    ready = true;
+    wanting.splice(0).forEach(f => f());
   }
-  const at=ctx.createOscillator(), ag=ctx.createGain(); /* the strike */
-  at.type="triangle"; at.frequency.value=f*7.1; ag.gain.setValueAtTime(.12*vel,when); ag.gain.exponentialRampToValueAtTime(.0001,when+.05);
-  at.connect(ag); ag.connect(out); at.start(when); at.stop(when+.07);
+}
+function castHere() {
+  const jobs = [];
+  for (let m = HandbellFoundry.HIGH; m >= HandbellFoundry.LOW; m--) jobs.push(() => takeCast({ midi: m, buf: HandbellFoundry.castHandbell(m, RATE) }));
+  jobs.push(() => takeCast({ hall: HandbellFoundry.placeHall(RATE) }));
+  const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 8); };
+  next();
+}
+try {
+  const job = `;for (let m = ${HandbellFoundry.HIGH}; m >= ${HandbellFoundry.LOW}; m--) { const buf = HandbellFoundry.castHandbell(m, ${RATE}); postMessage({ midi: m, buf }, [buf.buffer]); } const hall = HandbellFoundry.placeHall(${RATE}); postMessage({ hall }, hall.map(h => h.buffer));`;
+  const worker = new Worker(URL.createObjectURL(new Blob([foundrySrc + job], { type: "text/javascript" })));
+  worker.onmessage = e => { takeCast(e.data); if (ready) worker.terminate(); };
+  worker.onerror = e => { e.preventDefault(); if (!ready) { worker.terminate(); castHere(); } };
+} catch { castHere(); }
+const whenCast = f => ready ? f() : wanting.push(f);
+
+function node(kind, set = {}) {
+  const n = ctx["create" + kind]();
+  for (const k in set) n[k] instanceof AudioParam ? n[k].value = set[k] : n[k] = set[k];
+  return n;
+}
+function chain(...n) { n.reduce((a, b) => (a.connect(b), b)); return n[0]; }
+function makeBuffer(channels, rate = RATE) {
+  const b = ctx.createBuffer(channels.length, channels[0].length, rate);
+  channels.forEach((c, k) => b.copyToChannel(c, k));
+  return b;
+}
+function resampleHall(channels, to) {
+  if (to === RATE) return makeBuffer(channels);
+  return makeBuffer(channels.map(h => {
+    const n = Math.floor(h.length * to / RATE), o = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = i * RATE / to, j = Math.floor(p);
+      o[i] = h[j] + ((h[j + 1] ?? 0) - h[j]) * (p - j);
+    }
+    let e = 0; for (let i = 0; i < n; i++) e += o[i] * o[i];
+    const g = 1 / Math.sqrt(e || 1);
+    for (let i = 0; i < n; i++) o[i] *= g;
+    return o;
+  }), to);
+}
+
+function ensureCtx() {
+  if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+  if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* not supported */ }
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  master = node("Gain", { gain: 0.92 });
+  dry = node("Gain", { gain: 0.84 });
+  const hp = node("BiquadFilter", { type: "highpass", frequency: 72, Q: 0.7 });
+  const body = node("BiquadFilter", { type: "peaking", frequency: 280, Q: 0.8, gain: -1.6 });
+  const presence = node("BiquadFilter", { type: "peaking", frequency: 2800, Q: 0.9, gain: 1.8 });
+  const air = node("BiquadFilter", { type: "highshelf", frequency: 7200, gain: -1.4 });
+  const comp = node("DynamicsCompressor", { threshold: -18, knee: 14, ratio: 2.4, attack: 0.012, release: 0.2 });
+  const lift = node("Gain", { gain: 1.16 });
+  hall = node("Convolver", { normalize: false });
+  const wet = node("Gain", { gain: 0.30 });
+  chain(dry, hp, body, presence, air);
+  air.connect(comp);
+  chain(dry, hall, wet); wet.connect(comp);
+  chain(comp, lift, master, ctx.destination);
+  whenCast(() => {
+    hall.buffer = resampleHall(hallIR, ctx.sampleRate);
+    for (const m of Object.keys(cast)) {
+      const buf = ctx.createBuffer(1, cast[m].length, RATE);
+      buf.copyToChannel(cast[m], 0);
+      cast[m] = buf;
+    }
+  });
+}
+
+function dampVoice(name, when, fade = 0.05) {
+  const v = voices[name];
+  if (!v) return;
+  try {
+    v.g.gain.cancelScheduledValues(when);
+    v.g.gain.setTargetAtTime(0, when, fade / 3);
+    v.s.stop(when + fade + 0.04);
+  } catch { /* already stopped */ }
+  delete voices[name];
+}
+
+function ring(name, when, vel, dampAfter) {
+  if (!ctx || !cast[midi(name)] || !(cast[midi(name)] instanceof AudioBuffer)) return;
+  dampVoice(name, when, 0.045);
+  const m = midi(name);
+  const pan = ((m - HandbellFoundry.LOW) / (HandbellFoundry.HIGH - HandbellFoundry.LOW) - 0.5) * 1.28;
+  const bright = m >= 72 ? 0.92 : m <= 52 ? 1.04 : 1;
+  const s = node("BufferSource", { buffer: cast[m] });
+  const g = node("Gain", { gain: Math.max(0.0001, vel * bright) });
+  const p = node("StereoPanner", { pan });
+  chain(s, g, p, dry);
+  s.start(when);
+  voices[name] = { s, g };
+  s.onended = () => { if (voices[name] && voices[name].s === s) delete voices[name]; g.disconnect(); p.disconnect(); };
+  if (dampAfter > 0) dampLater(name, when + dampAfter, 0.07);
+}
+function dampLater(name, when, fade) {
+  const v = voices[name];
+  if (!v) return;
+  try {
+    v.g.gain.setTargetAtTime(0, when, fade / 3);
+    v.s.stop(when + fade + 0.05);
+  } catch { /* already stopped */ }
 }
 
 /* ================= The concert ================= */
-let playing=false, paused=false, timer=null, queue=[], qpos=0, songIdx=-1, concert=false, startedAt=0, totalBeats=0, doneBeats=0;
-const $=id=>document.getElementById(id);
-const cardsEl=$('cards');
-SONGS.forEach((s,i)=>{
-  const beats=s.phrases.reduce((a,p)=>a+p.notes.reduce((x,n)=>x+n[1],0),0);
-  const mins=Math.round(beats/s.tempo*60);
-  const c=document.createElement('div'); c.className="card"; c.id="card"+i;
-  c.innerHTML=`<h3>${i+1}. ${s.title}</h3><p class="meta">${s.by}<br>${s.year} · about ${Math.floor(mins/60)}:${String(mins%60).padStart(2,"0")}</p><p class="pd">${s.pd}</p><button class="btn play" type="button">Ring this carol</button>`;
-  c.querySelector('button').addEventListener('click',()=>startSong(i,false));
+let playing = false, paused = false, timer = 0, queue = [], qpos = 0, lyricPos = 0, songIdx = -1, concert = false;
+let audioOrigin = 0, totalDur = 0, frozen = 0, pendingStart = null;
+const $ = id => document.getElementById(id);
+const cardsEl = $("cards");
+SONGS.forEach((s, i) => {
+  const beats = s.phrases.reduce((a, p) => a + p.notes.reduce((x, n) => x + n[1], 0), 0);
+  const mins = Math.round(beats / s.tempo * 60);
+  const c = document.createElement("div"); c.className = "card"; c.id = "card" + i;
+  c.innerHTML = `<h3>${i + 1}. ${s.title}</h3><p class="meta">${s.by}<br>${s.year} · about ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}</p><p class="pd">${s.pd}</p><button class="btn play" type="button">Ring this carol</button>`;
+  c.querySelector("button").addEventListener("click", () => startSong(i, false));
   cardsEl.appendChild(c);
 });
-function buildQueue(i){
-  const s=SONGS[i], spb=60/s.tempo, q=[]; let t=0;
-  s.phrases.forEach(p=>{
-    q.push({at:t, lyric:p.lyric});
-    p.chord.forEach((n,k)=>q.push({at:t+k*.09, note:n, vel:.34, chord:true}));
-    p.notes.forEach(([n,b])=>{ q.push({at:t, note:n, vel:.95}); t+=b*spb; });
-    t+=spb*.6; /* a breath between lines */
-  });
-  return {q, dur:t, beats:s.phrases.reduce((a,p)=>a+p.notes.reduce((x,n)=>x+n[1],0),0)};
+
+function uniqueChord(chord) {
+  const seen = new Set(), out = [];
+  for (const n of chord) if (!seen.has(n)) { seen.add(n); out.push(n); }
+  return out.sort((a, b) => midi(a) - midi(b));
 }
-function startSong(i,inConcert){
-  ensureCtx(); stop(false);
-  songIdx=i; concert=inConcert; const s=SONGS[i], built=buildQueue(i);
-  queue=built.q; totalBeats=built.dur; qpos=0; playing=true; paused=false; startedAt=performance.now();
-  document.querySelectorAll('.card').forEach(c=>c.classList.remove('playing')); $('card'+i).classList.add('playing');
-  $('songtitle').textContent=s.title+" — "+s.year;
-  $('nowline').textContent="Now ringing: "+s.title+" ("+s.by+")";
-  $('lyric').textContent=s.phrases[0].lyric;
-  $('concert').hidden=true; $('pause').hidden=false; $('stop').hidden=false; $('pause').textContent="Pause";
+
+function buildQueue(i) {
+  const s = SONGS[i], spb = 60 / s.tempo, notes = [], lyrics = [];
+  let t = 0, beat = 0;
+  s.phrases.forEach((p, pi) => {
+    lyrics.push({ at: t, lyric: p.lyric });
+    const chord = uniqueChord(p.chord);
+    const phraseBeats = p.notes.reduce((a, n) => a + n[1], 0);
+    chord.forEach((n, k) => notes.push({
+      at: t + k * 0.052, note: n, vel: 0.24 + (k === 0 ? 0.06 : 0), chord: true, damp: 0
+    }));
+    if (phraseBeats >= 10) {
+      const mid = t + phraseBeats * spb * 0.5;
+      chord.forEach((n, k) => notes.push({
+        at: mid + k * 0.05, note: n, vel: 0.18 + (k === 0 ? 0.04 : 0), chord: true, damp: 0
+      }));
+    }
+    p.notes.forEach(([n, b], ni) => {
+      const dur = b * spb;
+      const phraseShape = 0.94 + 0.08 * Math.sin(Math.PI * (ni + 0.5) / p.notes.length);
+      const accent = (ni === 0 ? 1.08 : 1) * (beat % 2 === 0 ? 1.03 : 0.97);
+      const human = (wobble(pi * 40 + ni, 1) - 0.5) * 0.008;
+      const velJ = 0.96 + wobble(pi * 40 + ni, 2) * 0.08;
+      notes.push({
+        at: Math.max(0, t + human),
+        note: n,
+        vel: 0.74 * phraseShape * accent * velJ,
+        chord: false,
+        damp: dur < 0.50 ? dur * 0.90 : 0
+      });
+      t += dur; beat += b;
+    });
+    t += spb * 0.55;
+  });
+  notes.sort((a, b) => a.at - b.at);
+  return { notes, lyrics, dur: t };
+}
+
+function songTime() {
+  if (!ctx) return 0;
+  if (paused) return frozen;
+  return Math.max(0, ctx.currentTime - audioOrigin);
+}
+
+function hushVoices(when) {
+  for (const name of Object.keys(voices)) dampVoice(name, when, 0.08);
+}
+
+function startSong(i, inConcert) {
+  ensureCtx();
+  $("nowline").textContent = ready ? "Now ringing: " + SONGS[i].title : "Tuning the bells…";
+  $("concert").hidden = true; $("pause").hidden = false; $("stop").hidden = false; $("pause").textContent = "Pause";
+  pendingStart = () => beginSong(i, inConcert);
+  whenCast(() => { if (pendingStart) { const go = pendingStart; pendingStart = null; go(); } });
+}
+
+function beginSong(i, inConcert) {
+  stop(false, true);
+  songIdx = i; concert = inConcert;
+  const s = SONGS[i], built = buildQueue(i);
+  queue = built.notes; totalDur = built.dur; qpos = 0; lyricPos = 0;
+  playing = true; paused = false;
+  audioOrigin = ctx.currentTime + 0.09;
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("playing"));
+  $("card" + i).classList.add("playing");
+  $("songtitle").textContent = s.title + " — " + s.year;
+  $("nowline").textContent = "Now ringing: " + s.title + " (" + s.by + ")";
+  $("lyric").textContent = built.lyrics[0].lyric;
+  $("concert").hidden = true; $("pause").hidden = false; $("stop").hidden = false; $("pause").textContent = "Pause";
+  beginSong.lyrics = built.lyrics;
   tick();
 }
-let frozenElapsed=0;
-function tick(){
-  if(!playing) return;
-  const elapsed=(performance.now()-startedAt)/1000; frozenElapsed=elapsed;
-  while(qpos<queue.length && queue[qpos].at<=elapsed){
-    const ev=queue[qpos++];
-    if(ev.lyric){ $('lyric').textContent=ev.lyric; }
-    else { ring(ev.note, ctx.currentTime+.01, ev.vel); flash(ev.note); }
+
+function scheduleNotes(until) {
+  while (qpos < queue.length && queue[qpos].at <= until) {
+    const ev = queue[qpos++];
+    const when = Math.max(ctx.currentTime + 0.004, audioOrigin + ev.at);
+    ring(ev.note, when, ev.vel, ev.damp);
+    const delay = Math.max(0, (when - ctx.currentTime) * 1000);
+    setTimeout(() => flash(ev.note), delay);
   }
-  $('bar').style.width=Math.min(100,elapsed/totalBeats*100)+"%";
-  if(elapsed>=totalBeats+.8){
-    if(concert && songIdx<SONGS.length-1){ startSong(songIdx+1,true); return; }
-    stop(true); $('nowline').textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
-    $('lyric').textContent="— Merry Christmas —"; return;
+}
+
+function tick() {
+  if (!playing) return;
+  const elapsed = songTime();
+  const lyrics = beginSong.lyrics || [];
+  while (lyricPos < lyrics.length && lyrics[lyricPos].at <= elapsed) {
+    $("lyric").textContent = lyrics[lyricPos++].lyric;
   }
-  timer=requestAnimationFrame(tick);
+  if (!paused) scheduleNotes(elapsed + 0.22);
+  $("bar").style.width = Math.min(100, elapsed / totalDur * 100) + "%";
+  if (elapsed >= totalDur + 1.15) {
+    if (concert && songIdx < SONGS.length - 1) { startSong(songIdx + 1, true); return; }
+    stop(true);
+    $("nowline").textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
+    $("lyric").textContent = "— Merry Christmas —";
+    return;
+  }
+  timer = requestAnimationFrame(tick);
 }
-function stop(finished){
-  playing=false; paused=false; if(timer) cancelAnimationFrame(timer);
-  $('concert').hidden=false; $('pause').hidden=true; $('stop').hidden=true;
-  if(!finished){ $('bar').style.width="0%"; document.querySelectorAll('.card').forEach(c=>c.classList.remove('playing')); }
+
+function stop(finished, keepButtons) {
+  playing = false; paused = false; pendingStart = keepButtons ? pendingStart : null;
+  if (timer) cancelAnimationFrame(timer);
+  if (ctx) hushVoices(ctx.currentTime);
+  if (!keepButtons) {
+    $("concert").hidden = false; $("pause").hidden = true; $("stop").hidden = true;
+  }
+  if (!finished) {
+    $("bar").style.width = "0%";
+    document.querySelectorAll(".card").forEach(c => c.classList.remove("playing"));
+  }
 }
-$('concert').addEventListener('click',()=>startSong(0,true));
-$('stop').addEventListener('click',()=>{ stop(false); $('nowline').textContent="Stopped. The bells are waiting."; $('lyric').textContent="—"; $('songtitle').textContent="The Choir of Thirty-Seven Bells"; });
-$('pause').addEventListener('click',()=>{
-  if(!playing) return;
-  if(!paused){ paused=true; cancelAnimationFrame(timer); if(ctx) ctx.suspend(); $('pause').textContent="Resume"; }
-  else { paused=false; if(ctx) ctx.resume(); startedAt=performance.now()-frozenElapsed*1000; $('pause').textContent="Pause"; tick(); }
+
+$("concert").addEventListener("click", () => startSong(0, true));
+$("stop").addEventListener("click", () => {
+  stop(false);
+  $("nowline").textContent = "Stopped. The bells are waiting.";
+  $("lyric").textContent = "—";
+  $("songtitle").textContent = "The Choir of Thirty-Seven Bells";
 });
+$("pause").addEventListener("click", () => {
+  if (!playing) return;
+  if (!paused) {
+    paused = true; frozen = songTime(); cancelAnimationFrame(timer);
+    if (ctx) ctx.suspend();
+    $("pause").textContent = "Resume";
+  } else {
+    paused = false;
+    $("pause").textContent = "Pause";
+    if (ctx) ctx.resume();
+    tick();
+  }
+});
+
+whenCast(() => {
+  if ($("nowline").textContent === "The bells are tuned and waiting.") return;
+});
+$("nowline").textContent = "Tuning the bells…";
+whenCast(() => { if (!playing) $("nowline").textContent = "The bells are tuned and waiting."; });
 </script>
+
 </body>
 </html>
