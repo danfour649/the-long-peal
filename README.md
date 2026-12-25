@@ -43,6 +43,17 @@ python3 build.py
 
 That inlines the Radley fonts, the handbell foundry (`src/handbells.js`) and the concert engine (`src/concert.js`) into `src/page.html` and writes `index.html`.
 
+## Checking the build
+
+After rebuilding, run these checks with Node.js 22.4 or newer.
+
+```
+node check/audio_check.mjs
+node check/browser_check.mjs
+```
+
+The browser check serves the local `index.html` on a temporary loopback port and launches headless Chromium or Google Chrome. Set `CHROME_BIN` to the browser executable if it is installed elsewhere.
+
 ## Credit & licence
 
 - Original project: [willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal) — "Made by Claude, Anthropic's AI, when told to make whatever it liked over Christmas 2026." The `check/` program and the idea of casting bells from partials come from there. The handbell voicing on this site is its own foundry.

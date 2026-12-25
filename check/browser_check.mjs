@@ -2,31 +2,34 @@
 import { spawn } from "child_process";
 import fs from "fs";
 import http from "http";
+import os from "node:os";
+import path from "node:path";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
 
-const PORT = 9333;
-const PAGE = "http://127.0.0.1:8765/index.html";
-const chrome = spawn("google-chrome", [
+const html = fs.readFileSync(new URL("../index.html", import.meta.url));
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(html);
+});
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "handbells-"));
+const binary = process.env.CHROME_BIN || (fs.existsSync("/usr/bin/chromium") ? "chromium" : "google-chrome");
+const chrome = spawn(binary, [
   "--headless=new", "--disable-gpu", "--no-sandbox", "--autoplay-policy=no-user-gesture-required",
-  `--remote-debugging-port=${PORT}`, "--user-data-dir=/tmp/chrome-handbell-cdp",
-  "about:blank"
-], { stdio: ["ignore", "pipe", "pipe"] });
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"
+], { stdio: "ignore" });
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-function getJson(url) {
-  return new Promise((resolve, reject) => {
-    http.get(url, res => {
-      let d = "";
-      res.on("data", c => d += c);
-      res.on("end", () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
-    }).on("error", reject);
-  });
-}
-
-async function waitForDebugger() {
-  for (let i = 0; i < 40; i++) {
-    try { return await getJson(`http://127.0.0.1:${PORT}/json/version`); }
-    catch { await sleep(150); }
+async function waitForPage() {
+  const file = path.join(profile, "DevToolsActivePort");
+  for (let i = 0; i < 100; i++) {
+    if (chrome.exitCode !== null) throw new Error(`${binary} exited with code ${chrome.exitCode}`);
+    if (fs.existsSync(file)) {
+      const port = parseInt(fs.readFileSync(file, "utf8"), 10);
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+      const page = (await response.json()).find(t => t.type === "page");
+      if (page) return page;
+    }
+    await sleep(100);
   }
   throw new Error("chrome debugger did not start");
 }
@@ -58,34 +61,31 @@ async function connect(url) {
 
 const failures = [];
 try {
-  await waitForDebugger();
-  const targets = await getJson(`http://127.0.0.1:${PORT}/json/list`);
-  const page = targets.find(t => t.type === "page") || targets[0];
+  await once(chrome, "spawn");
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const page = await waitForPage();
   const cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Runtime.enable");
   await cdp.send("Page.enable");
-  await cdp.send("Page.navigate", { url: PAGE });
-  await sleep(500);
+  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
   const evalJs = async expression => {
     const r = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + (r.exceptionDetails.exception?.description || ""));
     return r.result.value;
   };
 
-  let ready = false;
-  for (let i = 0; i < 40; i++) {
-    const state = await evalJs(`({
-      now: document.getElementById('nowline').textContent,
-      bells: document.querySelectorAll('#bells .bell').length,
-      cards: document.querySelectorAll('#cards .card').length,
-      title: document.title
-    })`);
-    if (state.bells !== 37) failures.push("expected 37 bells, got " + state.bells);
-    if (state.cards !== 10) failures.push("expected 10 cards, got " + state.cards);
-    if (state.now.includes("tuned and waiting")) { ready = true; break; }
-    await sleep(250);
-  }
-  if (!ready) failures.push("foundry never reached tuned state");
+  const waitFor = async expression => {
+    for (let i = 0; i < 150; i++) {
+      if (await evalJs(expression)) return;
+      await sleep(100);
+    }
+    throw new Error("Timed out waiting for " + expression);
+  };
+
+  await waitFor(`document.getElementById('nowline')?.textContent.includes('tuned and waiting')`);
+  if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
+  if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
 
   await evalJs(`document.getElementById('concert').click()`);
   await sleep(1800);
@@ -138,11 +138,13 @@ try {
 
   const report = { ok: failures.length === 0, failures, playing, paused, resumed, stopped, silent, exceptions };
   console.log(JSON.stringify(report, null, 2));
-  fs.writeFileSync("/tmp/browser-check.json", JSON.stringify(report, null, 2));
-  process.exit(report.ok ? 0 : 1);
-} catch (err) {
-  console.error(err);
-  process.exit(1);
+  process.exitCode = report.ok ? 0 : 1;
 } finally {
-  chrome.kill("SIGTERM");
+  server.close();
+  if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
+    const exited = once(chrome, "exit");
+    chrome.kill("SIGTERM");
+    await exited;
+  }
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
 }
