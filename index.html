@@ -353,21 +353,32 @@ for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
   b.type = "button"; b.className = "bell"; b.title = "Ring the " + name + " handbell";
   b.setAttribute("aria-label", "Ring the " + name + " handbell");
   b.innerHTML = `<svg viewBox="0 0 60 64" style="height:${Math.max(30, size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
-  b.addEventListener("click", () => { ensureCtx(); whenCast(() => { ring(name, ctx.currentTime + 0.012, 0.82); flash(name); }); });
+  b.addEventListener("click", () => { ensureCtx(); whenCast(() => tap(name)); });
   bellsEl.appendChild(b); bellEls[name] = b;
 }
-function flash(name) { const el = bellEls[name]; if (!el) return; el.classList.remove("rung"); void el.offsetWidth; el.classList.add("rung"); }
+const flashTimers = new Map();
+function flash(name) {
+  const el = bellEls[name];
+  clearTimeout(flashTimers.get(name));
+  el.classList.remove("rung");
+  void el.offsetWidth;
+  el.classList.add("rung");
+  flashTimers.set(name, setTimeout(() => {
+    el.classList.remove("rung");
+    flashTimers.delete(name);
+  }, 900));
+}
 
 const wobble = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 let ctx = null, master = null, dry = null, hall = null, cast = {}, hallIR = null, ready = false, wanting = [];
-const voices = {};
+const voices = new Set(), taps = new Map();
 const foundrySrc = document.getElementById("foundry").textContent;
 
 function takeCast(d) {
   if (d.hall) hallIR = d.hall;
   else cast[d.midi] = d.buf;
-  if (!ready && hallIR && Object.keys(cast).length === 37) {
+  if (!ready && hallIR && Object.keys(cast).length === HandbellFoundry.HIGH - HandbellFoundry.LOW + 1) {
     ready = true;
     wanting.splice(0).forEach(f => f());
   }
@@ -381,7 +392,10 @@ function castHere() {
 }
 try {
   const job = `;for (let m = ${HandbellFoundry.HIGH}; m >= ${HandbellFoundry.LOW}; m--) { const buf = HandbellFoundry.castHandbell(m, ${RATE}); postMessage({ midi: m, buf }, [buf.buffer]); } const hall = HandbellFoundry.placeHall(${RATE}); postMessage({ hall }, hall.map(h => h.buffer));`;
-  const worker = new Worker(URL.createObjectURL(new Blob([foundrySrc + job], { type: "text/javascript" })));
+  const url = URL.createObjectURL(new Blob([foundrySrc + job], { type: "text/javascript" }));
+  let worker;
+  try { worker = new Worker(url); }
+  finally { URL.revokeObjectURL(url); }
   worker.onmessage = e => { takeCast(e.data); if (ready) worker.terminate(); };
   worker.onerror = e => { e.preventDefault(); if (!ready) { worker.terminate(); castHere(); } };
 } catch { castHere(); }
@@ -414,7 +428,7 @@ function resampleHall(channels, to) {
 }
 
 function ensureCtx() {
-  if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
   if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* not supported */ }
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
   master = node("Gain", { gain: 0.92 });
@@ -441,44 +455,52 @@ function ensureCtx() {
   });
 }
 
-function dampVoice(name, when, fade = 0.05) {
-  const v = voices[name];
-  if (!v) return;
-  try {
-    v.g.gain.cancelScheduledValues(when);
-    v.g.gain.setTargetAtTime(0, when, fade / 3);
-    v.s.stop(when + fade + 0.04);
-  } catch { /* already stopped */ }
-  delete voices[name];
+function damp(voice, when) {
+  const { source, gain, start } = voice;
+  if (start >= when) {
+    source.stop(when);
+    return;
+  }
+  gain.cancelScheduledValues(when);
+  gain.setTargetAtTime(0, when, 0.015);
+  source.stop(when + 0.09);
 }
 
-function ring(name, when, vel, dampAfter) {
-  if (!ctx || !cast[midi(name)] || !(cast[midi(name)] instanceof AudioBuffer)) return;
-  dampVoice(name, when, 0.045);
+function ring(name, start, vel, offset = 0) {
   const m = midi(name);
   const pan = ((m - HandbellFoundry.LOW) / (HandbellFoundry.HIGH - HandbellFoundry.LOW) - 0.5) * 1.28;
   const bright = m >= 72 ? 0.92 : m <= 52 ? 1.04 : 1;
-  const s = node("BufferSource", { buffer: cast[m] });
-  const g = node("Gain", { gain: Math.max(0.0001, vel * bright) });
-  const p = node("StereoPanner", { pan });
-  chain(s, g, p, dry);
-  s.start(when);
-  voices[name] = { s, g };
-  s.onended = () => { if (voices[name] && voices[name].s === s) delete voices[name]; g.disconnect(); p.disconnect(); };
-  if (dampAfter > 0) dampLater(name, when + dampAfter, 0.07);
+  const source = node("BufferSource", { buffer: cast[m] });
+  const level = node("Gain", { gain: vel * bright });
+  const panner = node("StereoPanner", { pan });
+  chain(source, level, panner, dry);
+  const voice = { source, gain: level.gain, start };
+  voices.add(voice);
+  source.onended = () => {
+    voices.delete(voice);
+    if (taps.get(name) === voice) taps.delete(name);
+    level.disconnect();
+    panner.disconnect();
+  };
+  // Restore a ringing bell partway through its decay without a second attack.
+  if (offset > 0) {
+    level.gain.setValueAtTime(0, start);
+    level.gain.linearRampToValueAtTime(vel * bright, start + 0.008);
+  }
+  source.start(start, offset);
+  return voice;
 }
-function dampLater(name, when, fade) {
-  const v = voices[name];
-  if (!v) return;
-  try {
-    v.g.gain.setTargetAtTime(0, when, fade / 3);
-    v.s.stop(when + fade + 0.05);
-  } catch { /* already stopped */ }
+
+function tap(name) {
+  const when = ctx.currentTime + 0.012;
+  if (taps.has(name)) damp(taps.get(name), when);
+  taps.set(name, ring(name, when, 0.82));
+  flash(name);
 }
 
 /* ================= The concert ================= */
-let playing = false, paused = false, timer = 0, queue = [], qpos = 0, lyricPos = 0, songIdx = -1, concert = false;
-let audioOrigin = 0, totalDur = 0, frozen = 0, pendingStart = null;
+let playing = false, paused = false, frame = 0, songIdx = -1, concert = false;
+let score, flashPos, lyricPos, endCue, audioOrigin, frozen, pendingStart;
 const $ = id => document.getElementById(id);
 const cardsEl = $("cards");
 SONGS.forEach((s, i) => {
@@ -537,112 +559,147 @@ function buildQueue(i) {
   const strikes = notes.filter(ev => !ev.chord || !melody.some(m =>
     m.note === ev.note && m.at - 0.004 <= ev.at && ev.at < m.at + m.duration
   ));
+  // Decide where each bell is damped before scheduling, so resuming in the
+  // middle of a phrase can restore just the bells that are still ringing.
+  const previous = new Map();
+  for (const ev of strikes) {
+    const last = previous.get(ev.note);
+    if (last) last.damp = Math.min(last.damp || Infinity, ev.at - last.at);
+    previous.set(ev.note, ev);
+  }
   return { notes: strikes, lyrics, dur: t };
 }
 
 function songTime() {
-  if (!ctx) return 0;
-  if (paused) return frozen;
-  return Math.max(0, ctx.currentTime - audioOrigin);
+  return paused ? frozen : Math.max(frozen, ctx.currentTime - audioOrigin);
 }
 
-function hushVoices(when) {
-  for (const name of Object.keys(voices)) dampVoice(name, when, 0.08);
+function silence() {
+  cancelAnimationFrame(frame);
+  if (endCue) {
+    endCue.onended = null;
+    endCue.stop();
+    endCue.disconnect();
+    endCue = null;
+  }
+  for (const voice of voices) damp(voice, ctx.currentTime);
+  voices.clear();
+  taps.clear();
+  for (const [name, timer] of flashTimers) {
+    clearTimeout(timer);
+    bellEls[name].classList.remove("rung");
+  }
+  flashTimers.clear();
 }
 
 function startSong(i, inConcert) {
   ensureCtx();
-  $("nowline").textContent = ready ? "Now ringing: " + SONGS[i].title : "Tuning the bells…";
-  $("concert").hidden = true; $("pause").hidden = false; $("stop").hidden = false; $("pause").textContent = "Pause";
-  pendingStart = () => beginSong(i, inConcert);
-  whenCast(() => { if (pendingStart) { const go = pendingStart; pendingStart = null; go(); } });
+  stop();
+  $("concert").hidden = true;
+  $("stop").hidden = false;
+  const begin = () => beginSong(i, inConcert);
+  pendingStart = begin;
+  whenCast(() => {
+    if (pendingStart !== begin) return;
+    pendingStart = null;
+    begin();
+  });
 }
 
 function beginSong(i, inConcert) {
-  stop(false, true);
-  songIdx = i; concert = inConcert;
-  const s = SONGS[i], built = buildQueue(i);
-  queue = built.notes; totalDur = built.dur; qpos = 0; lyricPos = 0;
-  playing = true; paused = false;
-  audioOrigin = ctx.currentTime + 0.09;
-  document.querySelectorAll(".card").forEach(c => c.classList.remove("playing"));
+  songIdx = i;
+  concert = inConcert;
+  const s = SONGS[i];
+  score = buildQueue(i);
+  playing = true;
   $("card" + i).classList.add("playing");
   $("songtitle").textContent = s.title + " — " + s.year;
   $("nowline").textContent = "Now ringing: " + s.title + " (" + s.by + ")";
-  $("lyric").textContent = built.lyrics[0].lyric;
-  $("concert").hidden = true; $("pause").hidden = false; $("stop").hidden = false; $("pause").textContent = "Pause";
-  beginSong.lyrics = built.lyrics;
+  $("pause").hidden = false;
+  playFrom(0);
+}
+
+function playFrom(position) {
+  frozen = position;
+  paused = false;
+  $("pause").textContent = "Pause";
+  // Schedule one carol on the audio clock. Background tabs can go for
+  // seconds without a frame or timer, so frames only update the display.
+  const start = ctx.currentTime + 0.09;
+  audioOrigin = start - position;
+  flashPos = 0;
+  lyricPos = 0;
+  for (const ev of score.notes) {
+    const offset = Math.max(0, position - ev.at);
+    if (offset > 0) flashPos++;
+    if (offset >= cast[midi(ev.note)].duration || (ev.damp && offset >= ev.damp)) continue;
+    const voice = ring(ev.note, Math.max(start, audioOrigin + ev.at), ev.vel, offset);
+    if (ev.damp) damp(voice, audioOrigin + ev.at + ev.damp);
+  }
+  // A silent audio cue advances the concert even if animation is suspended.
+  endCue = node("ConstantSource", { offset: 0 });
+  endCue.connect(ctx.destination);
+  endCue.onended = finishSong;
+  endCue.start(start);
+  endCue.stop(audioOrigin + score.dur + 1.15);
   tick();
 }
 
-function scheduleNotes(until) {
-  while (qpos < queue.length && queue[qpos].at <= until) {
-    const ev = queue[qpos++];
-    const when = Math.max(ctx.currentTime + 0.004, audioOrigin + ev.at);
-    ring(ev.note, when, ev.vel, ev.damp);
-    const delay = Math.max(0, (when - ctx.currentTime) * 1000);
-    setTimeout(() => flash(ev.note), delay);
-  }
-}
-
 function tick() {
-  if (!playing) return;
   const elapsed = songTime();
-  const lyrics = beginSong.lyrics || [];
-  while (lyricPos < lyrics.length && lyrics[lyricPos].at <= elapsed) {
-    $("lyric").textContent = lyrics[lyricPos++].lyric;
+  while (lyricPos < score.lyrics.length && score.lyrics[lyricPos].at <= elapsed) {
+    $("lyric").textContent = score.lyrics[lyricPos++].lyric;
   }
-  if (!paused) scheduleNotes(elapsed + 0.22);
-  $("bar").style.width = Math.min(100, elapsed / totalDur * 100) + "%";
-  if (elapsed >= totalDur + 1.15) {
-    if (concert && songIdx < SONGS.length - 1) { startSong(songIdx + 1, true); return; }
-    stop(true);
-    $("nowline").textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
-    $("lyric").textContent = "— Merry Christmas —";
-    return;
+  while (flashPos < score.notes.length && score.notes[flashPos].at <= ctx.currentTime - audioOrigin) {
+    const ev = score.notes[flashPos++];
+    if (elapsed - ev.at < 0.15) flash(ev.note);
   }
-  timer = requestAnimationFrame(tick);
+  $("bar").style.width = Math.min(100, elapsed / score.dur * 100) + "%";
+  frame = requestAnimationFrame(tick);
 }
 
-function stop(finished, keepButtons) {
-  playing = false; paused = false; pendingStart = keepButtons ? pendingStart : null;
-  if (timer) cancelAnimationFrame(timer);
-  if (ctx) hushVoices(ctx.currentTime);
-  if (!keepButtons) {
-    $("concert").hidden = false; $("pause").hidden = true; $("stop").hidden = true;
-  }
-  if (!finished) {
-    $("bar").style.width = "0%";
-    document.querySelectorAll(".card").forEach(c => c.classList.remove("playing"));
-  }
+function finishSong() {
+  if (concert && songIdx < SONGS.length - 1) return startSong(songIdx + 1, true);
+  stop();
+  $("bar").style.width = "100%";
+  $("nowline").textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
+  $("lyric").textContent = "— Merry Christmas —";
+}
+
+function stop() {
+  playing = paused = false;
+  pendingStart = null;
+  silence();
+  $("concert").hidden = false;
+  $("pause").hidden = $("stop").hidden = true;
+  $("bar").style.width = "0%";
+  document.querySelector(".card.playing")?.classList.remove("playing");
 }
 
 $("concert").addEventListener("click", () => startSong(0, true));
 $("stop").addEventListener("click", () => {
-  stop(false);
+  stop();
   $("nowline").textContent = "Stopped. The bells are waiting.";
   $("lyric").textContent = "—";
   $("songtitle").textContent = "The Choir of Thirty-Seven Bells";
 });
 $("pause").addEventListener("click", () => {
   if (!playing) return;
-  if (!paused) {
-    paused = true; frozen = songTime(); cancelAnimationFrame(timer);
-    if (ctx) ctx.suspend();
-    $("pause").textContent = "Resume";
+  if (paused) {
+    ensureCtx();
+    playFrom(frozen);
   } else {
-    paused = false;
-    $("pause").textContent = "Pause";
-    if (ctx) ctx.resume();
-    tick();
+    frozen = songTime();
+    paused = true;
+    silence();
+    $("pause").textContent = "Resume";
   }
 });
 
-whenCast(() => {
-  if ($("nowline").textContent === "The bells are tuned and waiting.") return;
-});
 $("nowline").textContent = "Tuning the bells…";
-whenCast(() => { if (!playing) $("nowline").textContent = "The bells are tuned and waiting."; });
+whenCast(() => {
+  if (!pendingStart && $("nowline").textContent === "Tuning the bells…") $("nowline").textContent = "The bells are tuned and waiting.";
+});
 </script>
 
 </body>

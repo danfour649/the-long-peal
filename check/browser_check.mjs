@@ -104,8 +104,17 @@ try {
   })`);
   failures.push(...scoreErrors);
 
-  await evalJs(`document.getElementById('concert').click()`);
-  await sleep(1800);
+  await evalJs(`(() => {
+    $("concert").click();
+    const meter = ctx.createAnalyser();
+    master.connect(meter);
+    const samples = new Float32Array(meter.fftSize);
+    window.hasSound = () => {
+      meter.getFloatTimeDomainData(samples);
+      return samples.some(x => Math.abs(x) > 0.005);
+    };
+  })()`);
+  await waitFor("songTime() > 0.5 && hasSound()");
   const playing = await evalJs(`({
     now: document.getElementById('nowline').textContent,
     lyric: document.getElementById('lyric').textContent,
@@ -122,17 +131,25 @@ try {
   if (playing.pauseHidden || playing.stopHidden || !playing.concertHidden) failures.push("transport buttons wrong while playing");
   if (!playing.playingCard) failures.push("playing card not highlighted");
 
-  await evalJs(`document.getElementById('pause').click()`);
-  await sleep(300);
+  const frozenAt = await evalJs(`($("pause").click(), songTime())`);
+  if (frozenAt < 0.5) failures.push("pause lost the playback position");
+  await sleep(1500);
+  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after pause");
+  await evalJs("bellEls.C6.click()");
+  await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
+  await sleep(500);
+  if (await evalJs("songTime()") !== frozenAt) failures.push("tapping a bell moved the paused concert");
   const paused = await evalJs(`document.getElementById('pause').textContent`);
   if (paused !== "Resume") failures.push("pause did not switch to Resume");
-  await evalJs(`document.getElementById('pause').click()`);
-  await sleep(400);
+  const resumedAt = await evalJs(`($("pause").click(), songTime())`);
+  if (Math.abs(resumedAt - frozenAt) > 0.1) failures.push("resume skipped or repeated notes");
+  await waitFor(`songTime() > ${frozenAt + 0.4} && !!document.querySelector('.rung:not([title*="C6"])')`);
   const resumed = await evalJs(`({ pause: document.getElementById('pause').textContent, now: document.getElementById('nowline').textContent })`);
   if (resumed.pause !== "Pause") failures.push("resume did not restore Pause");
 
   await evalJs(`document.getElementById('stop').click()`);
-  await sleep(200);
+  await sleep(1500);
+  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after stop");
   const stopped = await evalJs(`({
     now: document.getElementById('nowline').textContent,
     concertHidden: document.getElementById('concert').hidden,
@@ -142,13 +159,28 @@ try {
   if (!stopped.now.startsWith("Stopped")) failures.push("stop message missing: " + stopped.now);
 
   await evalJs(`document.querySelector('#card7 button').click()`);
-  await sleep(1200);
+  await waitFor("songTime() > 0.2 && hasSound()");
   const silent = await evalJs(`({ now: document.getElementById('nowline').textContent, lyric: document.getElementById('lyric').textContent, song: document.getElementById('songtitle').textContent })`);
   if (!silent.song.includes("Silent Night")) failures.push("Silent Night did not start: " + silent.song);
   if (!silent.lyric.toLowerCase().includes("silent night")) failures.push("Silent Night lyric missing: " + silent.lyric);
 
-  await evalJs(`document.querySelector('#bells .bell').click()`);
-  await sleep(200);
+  await waitFor("$('lyric').textContent === SONGS[7].phrases[1].lyric");
+
+  // Shorten the first two scores in this tab to exercise both end paths.
+  // With no animation frames, the audio clock must still advance the concert.
+  await evalJs(`(() => {
+    $("stop").click();
+    window.requestAnimationFrame = () => 0;
+    for (const song of SONGS.slice(0, 2)) {
+      song.phrases = song.phrases.slice(0, 1);
+      song.phrases[0].notes = song.phrases[0].notes.slice(0, 1);
+    }
+    $("concert").click();
+  })()`);
+  await waitFor("$('card1').classList.contains('playing') && hasSound()");
+  await evalJs("$('card0').querySelector('button').click()");
+  await waitFor("$('nowline').textContent.startsWith('Finished.')");
+  if (await evalJs("!!document.querySelector('.playing') || $('concert').hidden")) failures.push("finished state not cleared");
 
   const exceptions = cdp.events.filter(e => e.method === "Runtime.exceptionThrown").map(e => e.params.exceptionDetails?.text || e.params.exceptionDetails?.exception?.description);
   if (exceptions.length) failures.push("page exceptions: " + exceptions.join(" | "));
