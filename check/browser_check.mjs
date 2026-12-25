@@ -89,35 +89,46 @@ try {
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
   if (await evalJs("document.querySelectorAll('#parlour .ringer').length") !== 7) failures.push("expected 7 ringers");
   if (await evalJs("!!document.querySelector('#parlour .tree')") !== true) failures.push("christmas tree missing");
-  if (await evalJs("document.body.innerText.includes('Choir of Thirty-Seven') && document.querySelector('#bells').getBoundingClientRect().width > 2")) failures.push("bell chart still visible");
+  if (await evalJs("document.querySelectorAll('#parlour .bulb').length") !== 37) failures.push("expected a light on the tree for each bell");
+  if (await evalJs("document.querySelector('#bells').getBoundingClientRect().width > 2")) failures.push("bell buttons show while nobody is using them");
+  if (await evalJs("document.querySelectorAll('#bells .bell[tabindex=\"0\"]').length") !== 1) failures.push("the bell buttons should be a single tab stop");
 
-  for (const width of [320, 390, 768, 1024, 1440]) {
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 768 });
+  // Phones upright (with the browser's bars showing) and on their side, tablets, computers.
+  for (const [width, height] of [[320, 568], [390, 664], [412, 800], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
+    const at = width + "x" + height;
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Math.min(width, height) < 768 });
+    await sleep(120);   // the room is redrawn to its new frame
     const layout = await evalJs(`({
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
       concert: document.getElementById("concert").getBoundingClientRect().height,
       chip: Math.min(...Array.from(document.querySelectorAll(".chip"), b => b.getBoundingClientRect().height)),
       scene: document.getElementById("parlour").getBoundingClientRect().width,
+      sceneHeight: document.getElementById("parlour").getBoundingClientRect().height,
+      box: document.getElementById("parlour").viewBox.baseVal.width / document.getElementById("parlour").viewBox.baseVal.height,
+      ringer: Math.min(...Array.from(document.querySelectorAll(".ringer .hit"), b => b.getBoundingClientRect().width)),
+      play: document.getElementById("concert").getBoundingClientRect().bottom,
+      origins: Array.from(document.querySelectorAll("#origin a"), a => ({ href: a.href, bottom: a.getBoundingClientRect().bottom, height: a.getBoundingClientRect().height })),
       notesTop: document.getElementById("notes").getBoundingClientRect().top,
       sceneBottom: document.getElementById("scene").getBoundingClientRect().bottom,
       view: innerHeight
     })`);
-    if (layout.overflow || layout.concert < 44 || layout.chip < 44 || layout.scene < Math.min(width - 48, 640)) failures.push("layout at " + width + "px: " + JSON.stringify(layout));
-    if (layout.notesTop + 40 < layout.sceneBottom) failures.push("notes are not below the animation at " + width + "px");
-    if (width <= 390 && layout.notesTop < layout.view * 0.78) failures.push("about copy is not below the fold on a phone at " + width + "px: " + layout.notesTop);
+    if (layout.overflow || layout.concert < 44 || layout.chip < 44 || layout.ringer < 44 || width < height && layout.scene < Math.min(width - 48, 640)) failures.push("layout at " + at + ": " + JSON.stringify(layout));
+    if (Math.abs(layout.box / (layout.scene / layout.sceneHeight) - 1) > 0.02) failures.push("the room does not fill its frame at " + at);
+    if (layout.play > height || layout.sceneBottom > height) failures.push("the scene and Play are not both on the first screen at " + at + ": " + JSON.stringify(layout));
+    if (layout.notesTop < layout.view * 0.9) failures.push("about copy is not below the fold at " + at + ": " + layout.notesTop);
+    // The project this one is forked from is named before anything else on the page.
+    for (const link of ["https://willh258-stack.github.io/the-long-peal/", "https://github.com/willh258-stack/the-long-peal"]) {
+      const a = layout.origins.find(o => o.href === link);
+      if (!a || a.bottom > 60 || a.height < 44) failures.push("no prominent link to " + link + " at " + at);
+    }
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride");
-
-  const origins = await evalJs(`Array.from(document.querySelectorAll("a"), a => a.href)`);
-  for (const link of ["https://willh258-stack.github.io/the-long-peal/", "https://github.com/willh258-stack/the-long-peal"]) {
-    if (!origins.includes(link)) failures.push("page does not link to " + link);
-  }
 
   // The music itself is checked in score_check.mjs; here, that the page can ring it.
   const scoreErrors = await evalJs(`SONGS.flatMap((song, i) => {
     const { notes } = scoreOf(i), errors = [];
     if (!notes.length || notes.some(ev => !bellEls[ev.note] || !cast[ev.midi])) errors.push(song.title + ": unknown bell");
-    if (!/\\d:\\d\\d$/.test(document.querySelector("#card" + i + " .meta").textContent)) errors.push(song.title + ": no running time");
+    if (!/\\d:\\d\\d$/.test(document.querySelector("#card" + i + " small").textContent)) errors.push(song.title + ": no running time");
     return errors;
   })`);
   failures.push(...scoreErrors);
@@ -140,7 +151,7 @@ try {
     pauseHidden: document.getElementById('pause').hidden,
     stopHidden: document.getElementById('stop').hidden,
     concertHidden: document.getElementById('concert').hidden,
-    bar: document.getElementById('bar').style.width,
+    bar: document.getElementById('bar').getBoundingClientRect().width,
     playingCard: !!document.querySelector('.card.playing'),
     audio: typeof AudioContext !== 'undefined'
   })`);
@@ -151,24 +162,29 @@ try {
 
   const frozenAt = await evalJs(`($("pause").click(), songTime())`);
   if (frozenAt < 0.5) failures.push("pause lost the playback position");
-  if (await evalJs("voices.size || !!document.querySelector('.bell.rung')")) failures.push("bells still ringing after pause");
+  if (await evalJs("voices.size || !!document.querySelector('.rung')")) failures.push("bells still ringing after pause");
   await sleep(2600);   // the hall takes a moment to fall silent
-  if (await evalJs("hasSound() || !!document.querySelector('.bell.rung')")) failures.push("strikes continued after pause");
+  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after pause");
   await evalJs("bellEls.C6.click()");
   await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
+  // The picture answers too: the last ringer rings it, and the highest light on the tree glows.
+  await evalJs("bellEls.C6.click()");
+  await waitFor("document.querySelectorAll('.ringer')[6].classList.contains('rung') && document.querySelectorAll('.bulb')[36].firstElementChild.getAttribute('r') > 12");
+  await evalJs("document.querySelector('.ringer').dispatchEvent(new MouseEvent('click'))");
+  await waitFor("bellEls.C3.classList.contains('rung')");
   await sleep(500);
   if (await evalJs("songTime()") !== frozenAt) failures.push("tapping a bell moved the paused concert");
   const paused = await evalJs(`document.getElementById('pause').textContent`);
   if (paused !== "Resume") failures.push("pause did not switch to Resume");
   const resumedAt = await evalJs(`($("pause").click(), songTime())`);
   if (Math.abs(resumedAt - frozenAt) > 0.1) failures.push("resume skipped or repeated notes");
-  await waitFor(`songTime() > ${frozenAt + 0.4} && (!!document.querySelector('.rung:not([title*="C6"])') || !!document.querySelector('.ringer.rung'))`);
+  await waitFor(`songTime() > ${frozenAt + 0.4} && !!document.querySelector('.ringer.rung')`);
   const resumed = await evalJs(`({ pause: document.getElementById('pause').textContent, now: document.getElementById('nowline').textContent })`);
   if (resumed.pause !== "Pause") failures.push("resume did not restore Pause");
 
   await evalJs(`document.getElementById('stop').click()`);
   await sleep(2600);
-  if (await evalJs("hasSound() || !!document.querySelector('.bell.rung')")) failures.push("strikes continued after stop");
+  if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after stop");
   const stopped = await evalJs(`({
     now: document.getElementById('nowline').textContent,
     concertHidden: document.getElementById('concert').hidden,
@@ -187,9 +203,37 @@ try {
 
   await waitFor("$('lyric').textContent === SONGS[7].order[2][1]");
 
-  // Backgrounding must hush the choir instead of letting a starved context crackle.
+  // Behind another tab on a computer, the concert plays on.
+  const turn = hidden => evalJs(`(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => ${hidden} });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "${hidden ? "hidden" : "visible"}" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  })()`);
+  const before = await evalJs("songTime()");
+  await turn(true);
+  await sleep(500);
+  if (await evalJs(`paused || ctx.state !== "running" || songTime() < ${before} + 0.3`)) failures.push("the concert stopped behind another tab on a computer");
+  await turn(false);
+
+  // On a phone it must hush instead of letting a starved context crackle, and the
+  // screen must be asked to stay on, or the phone would lock partway through.
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await waitFor("handheld.matches");
+  await evalJs(`(() => {
+    window.lamps = 0;
+    lamp = null;
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => {
+      lamps++;
+      return { released: false, release() { if (!this.released) { this.released = true; lamps--; } } };
+    } } });
+    $("pause").click(); $("pause").click();
+  })()`);
+  await waitFor("lamps === 1");
   const held = await evalJs(`(() => {
-    const before = songTime();
+    window.starts = 0;
+    const real = playFrom, before = songTime();
+    playFrom = at => { starts++; real(at); };
     Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -197,20 +241,35 @@ try {
   })()`);
   await sleep(180);
   const hidden = await evalJs(`({ state: ctx.state, gain: master.gain.value, voices: voices.size, time: songTime() })`);
+  if (hidden.state !== "suspended") failures.push("the audio was left running in the background: " + hidden.state);
+  if (await evalJs("lamps") !== 0) failures.push("the screen is still kept on in the background");
   if (hidden.voices) failures.push("voices still booked while the page is hidden");
   if (hidden.gain > 0.05) failures.push("master did not fade out when hidden: " + hidden.gain);
   await sleep(400);
   const stillHeld = await evalJs("songTime()");
   if (Math.abs(stillHeld - held.before) > 0.15) failures.push("concert kept advancing while hidden");
-  await evalJs(`(() => {
-    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
-    document.dispatchEvent(new Event("visibilitychange"));
-  })()`);
+  await turn(false);
   await waitFor(`ctx.state === "running" && songTime() > ${held.before + 0.25} && hasSound()`);
   const back = await evalJs(`({ time: songTime(), gain: master.gain.value, paused })`);
   if (back.paused) failures.push("concert stayed paused after returning to the tab");
   if (back.time + 0.05 < held.before) failures.push("returning to the tab jumped the concert backwards");
+  if (Math.abs(back.gain - 0.9) > 0.05) failures.push("the choir came back at the wrong volume: " + back.gain);
+
+  // A phone that is slow to wake its audio, and a listener who presses Resume first:
+  // the choir must start once, not twice on top of itself.
+  await turn(true);
+  await waitFor('ctx.state === "suspended"');
+  await evalJs(`(() => { starts = 0; const real = ctx.resume; ctx.resume = () => new Promise(done => setTimeout(() => done(real.call(ctx)), 300)); })()`);
+  await turn(false);
+  if (await evalJs("$('pause').textContent") !== "Resume") failures.push("the button should offer Resume until the audio wakes");
+  await evalJs("$('pause').click()");
+  await waitFor('ctx.state === "running" && hasSound()');
+  await sleep(400);
+  const starts = await evalJs("starts");
+  if (starts !== 1) failures.push("the choir started " + starts + " times after one return");
+  await evalJs("delete ctx.resume");
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
 
   // Strikes are booked a few seconds at a time, and the next batch must be booked by
   // the audio clock before the last one runs out.

@@ -11,10 +11,11 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 ## What's on the site
 
 - 37 tuned handbells (C3–C6), cast in the browser the way real handbells are tuned: a clear fundamental, a second mode a twelfth above it, and the octave the ringing rim radiates by itself. There is no church-bell hum or minor third, so major chords ring sweetly. Harder strikes are brighter, low bells ring longer, and each bell is damped before it can blur the next chord. No recordings.
-- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. An old-school Christmas tree and a group of handbell players animate as the notes strike.
+- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. Seven ringers in a Christmas parlour play every note: each has charge of five or six bells, lifts the right one just before the beat, and swings it as it sounds.
 - Our own four-part settings: real chord progressions under the true tunes, with textures that change as a carol goes on (a few bells alone, running figures, waltz, march, full choir), introductions, second verses, and a broadening at the end.
-- Tap a ringer — or any of the thirty-seven bells, for screen readers — to ring a note yourself.
-- Leaving the tab on a phone fades and suspends the choir so the bells do not crackle as they die away.
+- An old-school tree with **thirty-seven lights, one for each bell**. Each glows when its bell is rung, low notes at the bottom and high notes under the star.
+- Tap a ringer to ring their bells yourself. All thirty-seven are also there as ordinary buttons for screen readers and the keyboard (one tab stop, then the arrow keys).
+- Made for phones first: the scene, the words and the Play button share the first screen, upright or on its side. The screen is kept awake while the bells ring. Leaving the page on a phone fades and pauses the choir, so the bells do not crackle as they die away, and coming back carries on from the same beat. On a computer the concert plays on behind other tabs.
 
 ## The songs — all old, all public domain, no licence needed
 
@@ -25,11 +26,11 @@ Every carol is traditional or was published before 1900, so tunes and words are 
 | God Rest Ye Merry, Gentlemen | Traditional English, printed 1833 |
 | The First Noël | Traditional, printed 1823 |
 | Deck the Halls | Welsh tune, 16th c.; words 1862 |
-| O Come, All Ye Faithful | John Francis Wade, c. 1743 |
+| O Come, All Ye Faithful | John Francis Wade, c. 1743; English words by Frederick Oakeley, 1841 |
 | Angels We Have Heard on High | Traditional French; English trans. 1862 |
 | Joy to the World | Watts 1719 / Mason after Handel, 1839 |
 | Hark! The Herald Angels Sing | Wesley 1739 / Mendelssohn 1840 |
-| Silent Night | Mohr 1816 / Gruber 1818 |
+| Silent Night | Mohr 1816 / Gruber 1818; English words by John Freeman Young, 1859 |
 | We Three Kings | John Henry Hopkins Jr., 1857 |
 | Jingle Bells | James Lord Pierpont, 1857 |
 
@@ -50,8 +51,10 @@ That inlines the Radley fonts and these scripts into `src/page.html` and writes 
 | `src/handbells.js` | The foundry: casts the 37 bells and the hall |
 | `src/carols.js` | The scores: tune, harmony, words and running order of each carol |
 | `src/arranger.js` | Voices the harmony, picks the textures, and decides when each bell is struck and damped |
-| `src/choir.js` | Draws the parlour tree and the ringers, and animates them with the notes |
+| `src/choir.js` | Draws the parlour, the tree and the ringers to fit any screen, and moves them with the notes |
 | `src/concert.js` | Plays the result on the audio clock and runs the page |
+
+`share.jpg` is the picture shown when the site is linked to, a still of the same scene.
 
 ## Checking the build
 
@@ -65,7 +68,7 @@ node check/browser_check.mjs
 
 - `score_check` compares every tune, note for note and beat for beat, with an independent published score (`check/tunes.mjs` lists the sources). It also counts every bar and looks for clashing notes, missing thirds and parallel fifths.
 - `audio_check` casts all 37 bells and checks pitch, level, decay and partials.
-- `browser_check` plays the built page in Chrome: transport, layout, scheduling and the final stereo mix.
+- `browser_check` plays the built page in Chrome: transport, layout on seven screen sizes, the ringers and lights, leaving and returning on a phone, scheduling and the final stereo mix.
 
 The browser check serves the local `index.html` on a temporary loopback port and launches headless Chromium or Google Chrome. Set `CHROME_BIN` to the browser executable if it is installed elsewhere.
 

@@ -96,8 +96,8 @@ const SONGS = [
     ["rounds", "Fa la la la la, la la la la!", "peal", .8],
     ["last", "Fa la la la la, la la la la!", "tutti", .9]
   ]},
-{ title:"O Come, All Ye Faithful", year:"c. 1743", by:"John Francis Wade",
-  pd:"Written about 1743 — older than copyright itself in most of the world.",
+{ title:"O Come, All Ye Faithful", year:"c. 1743 · English words 1841", by:"John Francis Wade · English words: Frederick Oakeley",
+  pd:"Latin words and tune from about 1743; the English words are from 1841.",
   tempo:108, meter:4, pickup:0,
   strains:{
     intro:{ tune:"G5 F#5 E5 D5 | C#5:2 D5 G5 | F#5:2 E5:1.5 D5:.5 | D5:3",
@@ -207,7 +207,7 @@ const SONGS = [
     ["d", "With the angelic host proclaim: Christ is born in Bethlehem", "chorale", .92],
     ["e", "Hark! The herald angels sing: Glory to the newborn King", "tutti", 1]
   ]},
-{ title:"Silent Night", year:"1816 / 1818", by:"Words: Joseph Mohr · Music: Franz Gruber",
+{ title:"Silent Night", year:"1818 · English words 1859", by:"Words: Joseph Mohr, in English by John Freeman Young · Music: Franz Gruber",
   pd:"First performed on Christmas Eve 1818 in Oberndorf, Austria.",
   tempo:138, meter:6, pickup:0, trim:1.35,
   strains:{

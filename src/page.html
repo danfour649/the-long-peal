@@ -12,6 +12,12 @@
 <meta property="og:url" content="https://christmas-handbells.vercel.app/">
 <meta property="og:title" content="The Christmas Handbells">
 <meta property="og:description" content="A handbell choir performs old, public-domain Christmas carols around a parlour tree.">
+<meta property="og:image" content="https://christmas-handbells.vercel.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Seven handbell ringers at a long table in front of a Christmas tree, a window and a fireplace.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="touch.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /*FONTS*/
@@ -38,36 +44,42 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .btn.main:hover{background:var(--berry)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 [hidden]{display:none!important}
-.tartan{background-color:var(--deep);background-image:var(--tartan)}
-#hero{padding:12px 16px 8px;background:linear-gradient(#fff8ea,var(--paper))}
-#hero .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#hero h1{font-size:clamp(26px,7vw,40px);color:var(--pine)}
+/* Where this came from: the first thing on the page. */
+#origin{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 18px;padding:0 12px;background:var(--pine);color:#f3e2b8;font-size:16px}
+#origin a{display:inline-flex;align-items:center;min-height:44px;white-space:pre;color:var(--gold2)}
+@media (max-width:480px){#origin{font-size:15px}.wide{display:none}}
+#hero{padding:8px 16px 8px;background:linear-gradient(#fff8ea,var(--paper))}
+#hero h1{font-size:clamp(22px,6.8vw,40px);color:var(--pine)}
 #hero h1 em{color:var(--red);font-style:normal}
 .kicker{letter-spacing:.16em;text-transform:uppercase;color:var(--red);font-size:12px}
-#scene{margin:10px 0 8px;border:3px solid transparent;border-radius:18px;overflow:hidden;background:
-  linear-gradient(var(--cream),var(--cream)) padding-box, var(--tartan) border-box;
-  box-shadow:0 10px 28px #2a21181f}
-#parlour{display:block;width:100%;height:auto;aspect-ratio:720/420;background:#f4e6c8}
-@media (max-width:799px){
-  #parlour{aspect-ratio:420/560}
-}
-.ringer{cursor:pointer}
-.ringer.rung .handbell path{fill:#ffe08a}
-#lyric{text-align:center;font-size:clamp(18px,4.4vw,28px);color:var(--pine);min-height:1.4em;padding:4px 8px 0}
-#songtitle{text-align:center;color:var(--red);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
-#progress{height:7px;background:#2a211814;border-radius:99px;overflow:hidden;margin:10px 0 12px}
-#bar{height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .25s linear}
+/* The scene takes the height that is left once the words and buttons have theirs, so
+   Play is on the first screen. It is drawn to whatever shape that turns out to be. */
+#scene{--desk:318px;height:clamp(250px,calc(100vh - var(--desk)),min(132vw,640px));height:clamp(250px,calc(100svh - var(--desk)),min(132vw,640px));
+  margin:8px 0;border:4px solid transparent;border-radius:18px;overflow:hidden;
+  background:linear-gradient(#f5e6c6,#f5e6c6) padding-box,var(--tartan) border-box;box-shadow:0 10px 28px #2a21181f}
+#parlour{display:block;width:100%;height:100%;border-radius:13px;user-select:none;-webkit-user-select:none}
+.ringer{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
+.ringer:focus-visible .hit{stroke:var(--gold);stroke-width:3;stroke-linejoin:round}
+#songtitle{text-align:center;color:var(--red);font-size:clamp(11px,3.4vw,13px);letter-spacing:.12em;text-transform:uppercase}
+/* Room for two lines, always, so the buttons stay put when a long line is sung. */
+#lyric{display:grid;place-content:center;text-align:center;text-wrap:balance;font-size:clamp(18px,4.4vw,26px);line-height:1.25;color:var(--pine);min-height:2.5em}
+#progress{height:7px;background:#2a211814;border-radius:99px;overflow:hidden;margin:4px 0 10px}
+#bar{height:100%;transform:scaleX(0);transform-origin:0 0;background:linear-gradient(90deg,var(--red),var(--gold))}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
-#nowline{text-align:center;font-style:italic;color:var(--muted);font-size:15px;min-height:1.3em;margin-top:8px}
-#programme{padding:8px 16px 28px}
-.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
-.chip{flex:0 0 auto;scroll-snap-align:start;min-height:var(--tap);padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--cream);white-space:nowrap;font-size:16px}
-.chip.playing,.chip:hover,.card.playing .chip{border-color:var(--red);background:#8f1d2c12}
+#nowline{text-align:center;font-style:italic;color:var(--muted);font-size:15px;line-height:1.3;min-height:2.6em;margin-top:6px;text-wrap:balance}
+#programme{padding:0 16px 24px}
+.pick{position:relative;display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:4px 40px 10px 16px;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),#0000)}
+.pick::-webkit-scrollbar{display:none}
+.chip small{color:var(--muted);font-size:14px;margin-left:4px}
+.chip{min-height:var(--tap);padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--cream);white-space:nowrap;font-size:16px}
+.chip:hover{border-color:var(--red)}
+.card.playing .chip{border-color:transparent;background:var(--red);color:#fff8ea}
+.card.playing .chip small{color:var(--gold2)}
 .card{flex:0 0 auto}
 #notes{padding:22px 16px 28px;background:var(--cream);border-top:8px solid transparent;border-image:var(--tartan) 8}
 #notes .in{max-width:720px;margin:auto;display:grid;gap:12px}
-#notes p,#notes li{color:var(--muted);font-size:15px;max-width:62ch}
-#notes ul{margin:0;padding-left:1.1em}
+#notes p{color:var(--muted);font-size:15px;max-width:62ch}
 .origins{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
@@ -75,36 +87,57 @@ th{color:var(--red);font-weight:400}
 footer{background:var(--pine);color:#f3e2b8;padding:20px 16px 28px;font-size:14px}
 footer a{color:var(--gold2)}
 footer .in{max-width:720px;margin:auto;display:grid;gap:8px;overflow-wrap:anywhere}
-#bells{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#bells{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px}
+.bell{min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--cream);font-size:14px}
+.bell.rung{background:var(--gold2)}
+#bells:not(:has(:focus-visible)){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (min-width:800px){
   html,body{font-size:18px}
-  #hero,#programme,#notes,footer{padding-left:max(24px,calc(50vw - 460px));padding-right:max(24px,calc(50vw - 460px))}
-  #hero{padding-top:20px}
-  .pick{flex-wrap:wrap;overflow:visible}
+  #hero,#programme{padding-left:max(24px,calc(50vw - 540px));padding-right:max(24px,calc(50vw - 540px))}
+  #hero{padding-top:14px}
+  .pick{flex-wrap:wrap;justify-content:center;overflow:visible;margin:0;padding:4px 0 10px;-webkit-mask-image:none;mask-image:none}
+}
+@media (min-height:760px){#scene{--desk:372px}}
+/* A phone on its side: the ringers on the left, the words and buttons beside them. */
+@media (orientation:landscape) and (max-height:520px){
+  #hero{display:grid;grid-template:auto 1fr/minmax(0,1.55fr) minmax(0,1fr);column-gap:18px;padding:8px 16px}
+  #hero header{grid-area:1/2}
+  .wide{display:none}
+  #hero h1{font-size:24px}
+  #scene{grid-area:1/1/3/2;margin:0;height:max(230px,calc(100vh - 60px));height:max(230px,calc(100svh - 60px))}
+  #desk{grid-area:2/2;align-self:center}
+  #bells{grid-column:1/-1}
+  #lyric{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header id="hero">
-  <div class="bar">
-    <div>
-      <p class="kicker">A parlour concert</p>
-      <h1>The Christmas <em>Handbells</em></h1>
-    </div>
-  </div>
+<nav id="origin" aria-label="The original project">
+  <span>Inspired by <a href="https://willh258-stack.github.io/the-long-peal/">The Long Peal</a></span>
+  <a href="https://github.com/willh258-stack/the-long-peal">Its GitHub repo</a>
+</nav>
+
+<main>
+<section id="hero" aria-label="The concert">
+  <header>
+    <p class="kicker">A parlour concert</p>
+    <h1>The Christmas <em>Handbells</em></h1>
+  </header>
   <div id="scene"></div>
-  <div id="songtitle">The Choir of Thirty-Seven Bells</div>
-  <div id="lyric" aria-live="polite">&mdash;</div>
-  <div id="progress"><div id="bar"></div></div>
-  <div class="acts">
-    <button class="btn main" id="concert" type="button">&#9654; Play the concert</button>
-    <button class="btn" id="pause" type="button" hidden>Pause</button>
-    <button class="btn" id="stop" type="button" hidden>Stop</button>
+  <div id="desk">
+    <div id="songtitle">The Choir of Thirty-Seven Bells</div>
+    <div id="lyric" aria-live="polite">Ten old carols, about eleven minutes</div>
+    <div id="progress"><div id="bar"></div></div>
+    <div class="acts">
+      <button class="btn main" id="concert" type="button">&#9654;&#xFE0E; Play the concert</button>
+      <button class="btn main" id="pause" type="button" hidden>Pause</button>
+      <button class="btn" id="stop" type="button" hidden>Stop</button>
+    </div>
+    <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
   </div>
-  <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
-  <div id="bells" role="group" aria-label="Handbells. Tap a bell to ring it."></div>
-</header>
+  <div id="bells" role="group" aria-label="All thirty-seven handbells. Use the arrow keys to move along them."></div>
+</section>
 
 <section id="programme" aria-label="The programme">
   <div class="pick" id="cards"></div>
@@ -113,13 +146,7 @@ footer .in{max-width:720px;margin:auto;display:grid;gap:8px;overflow-wrap:anywhe
 <section id="notes">
   <div class="in">
     <h2>About the concert</h2>
-    <p>Ten old carols, rung on thirty-seven handbells cast in your browser. Every tune and lyric is traditional or from before 1900, so no licence is needed. Tap a ringer to try a bell, or pick a carol above.</p>
-    <ul>
-      <li>God Rest Ye Merry, Gentlemen · The First Noël · Deck the Halls</li>
-      <li>O Come, All Ye Faithful · Angels We Have Heard on High</li>
-      <li>Joy to the World · Hark! The Herald Angels Sing · Silent Night</li>
-      <li>We Three Kings · Jingle Bells</li>
-    </ul>
+    <p>Ten old carols, rung on thirty-seven handbells cast in your browser. Every tune and lyric is traditional or from before 1900, so no licence is needed. Tap a ringer to try their bells, or pick a carol above. The tree has thirty-seven lights, one for each bell, and each glows when its bell is rung.</p>
     <p>The bells follow real handbell tuning: a clear fundamental and a twelfth above it. The four-part settings are ours, and they are free to use. Nothing is recorded; the choir is synthesised live.</p>
     <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
       <table aria-label="Origins of the carols">
@@ -127,21 +154,22 @@ footer .in{max-width:720px;margin:auto;display:grid;gap:8px;overflow-wrap:anywhe
         <tr><td>God Rest Ye Merry, Gentlemen</td><td>Traditional English</td><td>Printed 1833</td></tr>
         <tr><td>The First Noël</td><td>Traditional</td><td>Printed 1823</td></tr>
         <tr><td>Deck the Halls</td><td>Oliphant, 1862</td><td>Welsh, 16th c.</td></tr>
-        <tr><td>O Come, All Ye Faithful</td><td>Wade, c. 1743</td><td>Wade, c. 1743</td></tr>
+        <tr><td>O Come, All Ye Faithful</td><td>Wade, c. 1743; English by Oakeley, 1841</td><td>Wade, c. 1743</td></tr>
         <tr><td>Angels We Have Heard on High</td><td>French; trans. 1862</td><td>Traditional Gloria</td></tr>
         <tr><td>Joy to the World</td><td>Watts, 1719</td><td>Mason, 1839</td></tr>
         <tr><td>Hark! The Herald Angels Sing</td><td>Wesley, 1739</td><td>Mendelssohn, 1840</td></tr>
-        <tr><td>Silent Night</td><td>Mohr, 1816</td><td>Gruber, 1818</td></tr>
+        <tr><td>Silent Night</td><td>Mohr, 1816; English by Young, 1859</td><td>Gruber, 1818</td></tr>
         <tr><td>We Three Kings</td><td>Hopkins, 1857</td><td>Hopkins, 1857</td></tr>
         <tr><td>Jingle Bells</td><td>Pierpont, 1857</td><td>Pierpont, 1857</td></tr>
       </table>
     </div>
-    <p>Inspired by <a href="https://willh258-stack.github.io/the-long-peal/">The Long Peal</a>, which rings every order of twelve tower bells from Christmas 2026 to 2064. Original source: <a href="https://github.com/willh258-stack/the-long-peal">github.com/willh258-stack/the-long-peal</a>.</p>
+    <p>Inspired by <a href="https://willh258-stack.github.io/the-long-peal/">The Long Peal</a>, which rings every order of twelve tower bells from Christmas 2026 to 2064. Its source is at <a href="https://github.com/willh258-stack/the-long-peal">github.com/willh258-stack/<wbr>the-long-peal</a>.</p>
   </div>
 </section>
+</main>
 
 <footer><div class="in">
-  <p><strong>The Christmas Handbells</strong> is a fork of The Long Peal by willh258-stack. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/the-long-peal</a>.</p>
+  <p><strong>The Christmas Handbells</strong> is a fork of The Long Peal by willh258-stack. Our fork: <a href="https://github.com/danfour649/the-long-peal">github.com/danfour649/<wbr>the-long-peal</a>.</p>
   <p>Lettering is Radley by Vernon Adams, SIL Open Font License. Arrangements and songs: public domain.</p>
 </div></footer>
 
