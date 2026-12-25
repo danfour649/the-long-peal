@@ -98,19 +98,16 @@ try {
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride");
 
+  const origins = await evalJs(`Array.from(document.querySelectorAll("#hero a"), a => a.href)`);
+  for (const link of ["https://willh258-stack.github.io/the-long-peal/", "https://github.com/willh258-stack/the-long-peal"]) {
+    if (!origins.includes(link)) failures.push("hero does not link to " + link);
+  }
+
+  // The music itself is checked in score_check.mjs; here, that the page can ring it.
   const scoreErrors = await evalJs(`SONGS.flatMap((song, i) => {
-    const { notes } = buildQueue(i);
-    const melody = notes.filter(ev => !ev.chord);
-    const expected = song.phrases.flatMap(p => p.notes.map(([note]) => note));
-    const errors = [];
-    if (melody.map(ev => ev.note).join() !== expected.join()) errors.push(song.title + ": melody changed");
-    if (!notes.some(ev => ev.chord)) errors.push(song.title + ": missing accompaniment");
-    if (notes.some(ev => !bellEls[ev.note])) errors.push(song.title + ": unknown bell");
-    for (const pad of notes.filter(ev => ev.chord)) {
-      if (melody.some(m => m.note === pad.note && m.at <= pad.at && pad.at < m.at + m.duration)) {
-        errors.push(song.title + ": chord interrupts " + pad.note + " at " + pad.at);
-      }
-    }
+    const { notes } = scoreOf(i), errors = [];
+    if (!notes.length || notes.some(ev => !bellEls[ev.note] || !cast[ev.midi])) errors.push(song.title + ": unknown bell");
+    if (!/\\d:\\d\\d$/.test(document.querySelector("#card" + i + " .meta").textContent)) errors.push(song.title + ": no running time");
     return errors;
   })`);
   failures.push(...scoreErrors);
@@ -144,7 +141,8 @@ try {
 
   const frozenAt = await evalJs(`($("pause").click(), songTime())`);
   if (frozenAt < 0.5) failures.push("pause lost the playback position");
-  await sleep(1500);
+  if (await evalJs("voices.size || !!document.querySelector('.rung')")) failures.push("bells still ringing after pause");
+  await sleep(2600);   // the hall takes a moment to fall silent
   if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after pause");
   await evalJs("bellEls.C6.click()");
   await waitFor("hasSound() && bellEls.C6.classList.contains('rung')");
@@ -159,7 +157,7 @@ try {
   if (resumed.pause !== "Pause") failures.push("resume did not restore Pause");
 
   await evalJs(`document.getElementById('stop').click()`);
-  await sleep(1500);
+  await sleep(2600);
   if (await evalJs("hasSound() || !!document.querySelector('.rung')")) failures.push("strikes continued after stop");
   const stopped = await evalJs(`({
     now: document.getElementById('nowline').textContent,
@@ -171,11 +169,25 @@ try {
 
   await evalJs(`document.querySelector('#card7 button').click()`);
   await waitFor("songTime() > 0.2 && hasSound()");
+  if (await evalJs("$('lyric').textContent") !== "♪") failures.push("the introduction should show no words");
+  await waitFor("$('lyric').textContent === SONGS[7].order[1][1]");
   const silent = await evalJs(`({ now: document.getElementById('nowline').textContent, lyric: document.getElementById('lyric').textContent, song: document.getElementById('songtitle').textContent })`);
   if (!silent.song.includes("Silent Night")) failures.push("Silent Night did not start: " + silent.song);
   if (!silent.lyric.toLowerCase().includes("silent night")) failures.push("Silent Night lyric missing: " + silent.lyric);
 
-  await waitFor("$('lyric').textContent === SONGS[7].phrases[1].lyric");
+  await waitFor("$('lyric').textContent === SONGS[7].order[2][1]");
+
+  // Strikes are booked a few seconds at a time, and the next batch must be booked by
+  // the audio clock before the last one runs out.
+  const margin = await evalJs(`new Promise(done => {
+    const first = booked, from = songTime(), look = () => {
+      if (booked === score.notes.length || booked > first && songTime() > from + horizon) return done(true);
+      if (score.notes[booked].at < songTime() + 1) return done(false);
+      setTimeout(look, 50);
+    };
+    look();
+  })`);
+  if (!margin) failures.push("the choir ran out of booked strikes");
 
   // Shorten the first two scores in this tab to exercise both end paths.
   // With no animation frames, the audio clock must still advance the concert.
@@ -183,9 +195,10 @@ try {
     $("stop").click();
     window.requestAnimationFrame = () => 0;
     for (const song of SONGS.slice(0, 2)) {
-      song.phrases = song.phrases.slice(0, 1);
-      song.phrases[0].notes = song.phrases[0].notes.slice(0, 1);
+      song.order = song.order.slice(1, 2);
+      Object.assign(song, { pickup: 1, tempo: 480 });
     }
+    scores.length = 0;
     $("concert").click();
   })()`);
   await waitFor("$('card1').classList.contains('playing') && hasSound()");
@@ -238,5 +251,8 @@ try {
     chrome.kill("SIGTERM");
     await exited;
   }
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  // Chrome's helpers can outlive it for a moment and keep writing here. A leftover
+  // temporary folder must not hide the result of the check.
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+  catch (e) { console.error("could not remove " + profile + ": " + e.code); }
 }

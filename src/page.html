@@ -34,6 +34,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hero h1{font-size:clamp(46px,9vw,92px);letter-spacing:-.01em;color:#fff}
 #hero h1 em{color:var(--gold);font-style:normal}
 #lede{font-size:clamp(19px,2.4vw,24px);color:var(--cream);max-width:46ch}
+.origin{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;justify-content:space-between;margin-top:10px;padding:16px 20px;border:1px solid var(--gold);border-radius:8px;background:#0d1230b3}
+.origin p{flex:1 1 320px;color:var(--cream)}
+.origin strong{color:#fff;font-weight:400;font-size:22px}
+.origin .links{display:flex;flex-wrap:wrap;gap:10px}
+.origin .btn{display:inline-flex;align-items:center;color:var(--gold2);text-decoration:none;font-size:17px}
 .snow{position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(2px 2px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 34% 8%,#fff 50%,transparent 51%),radial-gradient(2.2px 2.2px at 58% 30%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 76% 14%,#fff 50%,transparent 51%),radial-gradient(2px 2px at 90% 36%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 45% 44%,#fff 50%,transparent 51%),radial-gradient(1.8px 1.8px at 22% 52%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 84% 58%,#fff 50%,transparent 51%)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:relative;z-index:1}
 #nowline{font-style:italic;color:var(--gold2);font-size:20px;min-height:1.4em}
@@ -70,7 +75,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card .pd{color:var(--gold2);font-size:14.5px;font-style:italic}
 .card .play{align-self:end;margin-top:6px;justify-self:start;min-height:40px;padding:2px 16px;font-size:16px}
 #about{background:var(--berry);color:#ffeedd}
-#about .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:26px}
+#about .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px}
 .origins{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:16.5px}
 td,th{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
@@ -94,6 +99,13 @@ footer .in{gap:10px;overflow-wrap:anywhere}
       <button class="btn" id="stop" type="button" hidden>Stop</button>
     </div>
     <p id="nowline" aria-live="polite">The bells are tuned and waiting.</p>
+    <aside class="origin" aria-label="The original project">
+      <p><strong>Inspired by The Long Peal</strong><br>This site is a fork of willh258-stack&rsquo;s original, which rings every possible order of twelve tower bells, once each, from Christmas 2026 to Christmas 2064.</p>
+      <div class="links">
+        <a class="btn" href="https://willh258-stack.github.io/the-long-peal/">Hear the original</a>
+        <a class="btn" href="https://github.com/willh258-stack/the-long-peal">Original source on GitHub</a>
+      </div>
+    </aside>
   </div>
 </header>
 
@@ -109,7 +121,7 @@ footer .in{gap:10px;overflow-wrap:anywhere}
 
 <section id="programme" class="band"><div class="in">
   <h2>The programme</h2>
-  <p>Ten carols, oldest first by the age of their tunes. Tap any one to hear it on its own, or play the concert straight through &mdash; about seven minutes of ringing, ending with the one secular romp everybody knows.</p>
+  <p>Ten carols, oldest first by the age of their tunes. Tap any one to hear it on its own, or play the concert straight through &mdash; about eleven minutes of ringing, ending with the one secular romp everybody knows.</p>
   <div class="cards" id="cards"></div>
 </div></section>
 
@@ -118,7 +130,8 @@ footer .in{gap:10px;overflow-wrap:anywhere}
   <div class="cols">
     <div><h3>Old words, old tunes</h3><p>Copyright runs out. Everything here was published before 1900 &mdash; most of it long before &mdash; or is traditional music passed hand to hand for centuries. <i>Joy to the World</i> pairs words from 1719 with a tune from 1839. <i>Silent Night</i> was first sung in an Austrian village church on Christmas Eve, 1818. They belong to everybody now, which is rather the point of a carol.</p></div>
     <div><h3>What we left off, on purpose</h3><p>Anything still in copyright: no <i>Carol of the Bells</i> (its famous English words date from 1947), no 20th-century favourites, nothing that would need a performing-rights licence or a publisher&rsquo;s permission. If a song&rsquo;s age was in any doubt, it didn&rsquo;t make the programme.</p></div>
-    <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser from tuned partials &mdash; a clear strike pitch, a quieter hum an octave below, and a short bronze clapper &mdash; then placed across a stereo choir and a small hall. Low bells ring longer, trebles die sooner, and fast notes are damped the way a ringer&rsquo;s gloved hand would stop them.</p></div>
+    <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser the way a real one is tuned: a clear fundamental, a second note a twelfth above it, and the soft octave a ringing rim adds by itself. Struck harder, a bell is brighter as well as louder. Low bells ring longer, and a gloved hand stops each one before it can blur the next chord.</p></div>
+    <div><h3>How the carols are set</h3><p>Every tune is checked, note for note, against an independent published score. Underneath, the choir rings its own harmony in four parts, with the inner bells finding the smoothest way from chord to chord. The setting changes as a carol goes on: a few bells alone, a running figure, a waltz or a march, then everyone together. The arrangements are ours, and they are free to use.</p></div>
   </div>
   <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
   <table aria-label="Origins of the carols">

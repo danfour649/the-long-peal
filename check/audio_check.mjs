@@ -66,14 +66,22 @@ for (let midi = F.LOW; midi <= F.HIGH; midi++) {
   const hz = pitchHz(buf, RATE, expect);
   const cents = 1200 * Math.log2(hz / expect);
   const prime = bandEnergy(buf, RATE, expect);
-  const hum = bandEnergy(buf, RATE, expect / 2);
-  bells[midi] = { ...s, seconds: buf.length / RATE, hz, expect, cents, humToPrime: hum / prime, castMs };
+  const twelfth = bandEnergy(buf, RATE, expect * 3), octave = bandEnergy(buf, RATE, expect * 2);
+  // A church bell's hum, minor-third tierce and quint have no place in a handbell.
+  const foreign = Math.max(...[0.5, 1.189, 1.5].map(r => bandEnergy(buf, RATE, expect * r)));
+  const db = x => +(10 * Math.log10(x / prime)).toFixed(1);
+  bells[midi] = { ...s, seconds: buf.length / RATE, hz, expect, cents, twelfthDb: db(twelfth), octaveDb: db(octave), foreignDb: db(foreign), castMs };
   if (buf[0] !== 0 || buf.at(-1) !== 0) failures.push(`abrupt attack or cutoff in bell ${midi}`);
   if (s.nan) failures.push(`NaN in bell ${midi}`);
   if (s.clip) failures.push(`clipping in bell ${midi}`);
-  if (s.peak < 0.5 || s.peak > 0.8) failures.push(`peak ${s.peak} for bell ${midi}`);
+  if (s.peak < 0.4 || s.peak > 0.8) failures.push(`peak ${s.peak} for bell ${midi}`);
   if (!Number.isFinite(cents) || Math.abs(cents) > 10) failures.push(`pitch ${cents.toFixed(1)} cents for bell ${midi}`);
-  if (hum / prime > 0.45) failures.push(`hum too strong on bell ${midi}: ${ (hum / prime).toFixed(3) }`);
+  if (db(foreign) > -40) failures.push(`church-bell partial at ${db(foreign)} dB on bell ${midi}`);
+  if (db(twelfth) > -3 || db(twelfth) < -24) failures.push(`twelfth at ${db(twelfth)} dB on bell ${midi}`);
+  if (db(octave) > -6 || db(octave) < -26) failures.push(`octave at ${db(octave)} dB on bell ${midi}`);
+  // It must have rung itself out, not been cut short.
+  const end = stats(buf.subarray(buf.length - Math.floor(RATE * 0.05)));
+  if (end.peak > s.peak * 0.01) failures.push(`bell ${midi} is cut off while ringing`);
 }
 
 if (bells[F.LOW].seconds <= bells[F.HIGH].seconds) failures.push("bass bells should ring longer than treble");

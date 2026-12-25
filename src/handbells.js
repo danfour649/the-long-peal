@@ -1,11 +1,18 @@
 /* ---------- Handbell foundry ----------
-   Each of the 37 bells (C3–C6) is cast once into a buffer: a tuned prime, a quieter
-   hum an octave below, harmonic upper partials, a light pair-beat, and a short
-   clapper strike. Low bells ring longer; trebles die sooner, the way real
-   handbells do. A stereo hall impulse is built the same way — early reflections,
-   then a darkening tail. No recordings. */
+   Each of the 37 bells (C3–C6) is cast once into a buffer, then only ever replayed.
+
+   A handbell is not a small church bell. Its maker tunes two modes: the fundamental,
+   which names the bell, and the next one up, set a twelfth above it (three times the
+   frequency). There is no hum note an octave below and no minor-third tierce, which is
+   why handbells can play major chords sweetly. The rim also pumps air at twice the
+   frequency of each tuned mode, adding a second and a sixth harmonic that fade twice
+   as fast. (Rossing & Sathoff, "Modes of vibration and sound radiation from tuned
+   handbells", J. Acoust. Soc. Am. 68, 1980.) A few faint untuned modes give the
+   bronze edge to the strike and are gone in a fraction of a second.
+
+   Decay times, balance and the hall are voiced for this page. No recordings. */
 const HandbellFoundry = (() => {
-  const RATE = 44100, LOW = 48, HIGH = 84;                 // MIDI C3 .. C6
+  const RATE = 48000, LOW = 48, HIGH = 84;                 // MIDI C3 .. C6
 
   function dice(seed) {
     let a = seed >>> 0;
@@ -17,6 +24,7 @@ const HandbellFoundry = (() => {
     };
   }
 
+  // A decaying sine, by recurrence. Stops once it is 100 dB down.
   function addPartial(s, sr, freq, amp, t60, phase) {
     if (freq < 20 || freq > sr * 0.45 || amp < 1e-5) return;
     const w = 2 * Math.PI * freq / sr;
@@ -32,75 +40,98 @@ const HandbellFoundry = (() => {
     }
   }
 
+  // How strongly the ear hears a frequency (the standard A curve, as a gain).
+  function ear(f) {
+    const q = f * f;
+    return 1.2589 * 12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2));
+  }
+
   function castHandbell(midi, sr = RATE) {
     const f0 = 440 * Math.pow(2, (midi - 69) / 12);
     const u = (midi - LOW) / (HIGH - LOW);                 // 0 = C3, 1 = C6
     const rnd = dice(9001 + midi * 97);
-    const ring = 1.28 - 0.64 * u;
-    const len = Math.floor(sr * Math.min(5.4, 1.55 + 3.7 * ring));
+    const ring = 9.5 * Math.pow(0.42, u);                  // seconds for the fundamental to fall 60 dB
+    const len = Math.floor(sr * (5.6 - 2.0 * u));
     const s = new Float64Array(len);
-    const hum = 0.15 - 0.05 * u;                                  // present, but the prime still names the pitch
-    const bright = 0.78 + 0.34 * u;
-    // ratio to the strike pitch, loudness, seconds to fall 60 dB at mid size
+    // No casting is perfectly round, so each tuned mode is a pair a fraction of a
+    // hertz apart. That slow beat is the warmth in a sustained bell.
+    const warble = 0.28 + 0.35 * u + 0.2 * rnd(), shimmer = 0.7 + 0.6 * rnd();
+    const twelfth = 0.50 - 0.27 * u, octave = 0.34 - 0.16 * u;
+    // frequency, loudness, seconds to fall 60 dB
     const partials = [
-      [0.500, hum, 5.8],                                   // hum
-      [1.000, 1.00, 3.85],                                 // prime — the named pitch
-      [1.0024, 0.16, 4.3],                                 // slow pair, gentle shimmer
-      [1.189, 0.055 * bright, 1.65],                       // tierce, kept quiet so the bell stays sweet
-      [1.498, 0.080 * bright, 1.45],                       // quint
-      [2.000, 0.320 * bright, 2.25],                       // nominal
-      [2.007, 0.090, 2.70],
-      [2.997, 0.130 * bright, 1.15],
-      [4.012, 0.055 * bright, 0.72],
-      [5.030, 0.032 * bright, 0.46],
-      [6.070, 0.018 * bright, 0.30],
-      [8.110, 0.010 * bright, 0.18]
+      [f0, 1.00, ring],                                    // fundamental, the named pitch
+      [f0 + warble, 0.13, ring * 0.92],
+      [f0 * 2, octave, ring * 0.5],                        // radiated at twice the fundamental
+      [f0 * 3, twelfth, ring * 0.46],                      // the tuned twelfth
+      [f0 * 3 + shimmer, twelfth * 0.22, ring * 0.42],
+      [f0 * 6, 0.055 - 0.02 * u, ring * 0.2],              // radiated at twice the twelfth
+      [f0 * 5.43, 0.030, 0.42 - 0.2 * u],                  // untuned modes: the strike only
+      [f0 * 7.61, 0.022, 0.26 - 0.12 * u],
+      [f0 * 9.87, 0.014, 0.16 - 0.07 * u]
     ];
-    for (const [ratio, amp, t60] of partials) {
-      const f = f0 * ratio * (1 + (rnd() - 0.5) * 0.0007);
-      const T = t60 * ring * (0.94 + rnd() * 0.12);
-      addPartial(s, sr, f, amp, T, rnd() * Math.PI * 2);
+    let loud = 0;
+    for (const [f, amp, t60] of partials) {
+      addPartial(s, sr, f, amp, t60, rnd() * Math.PI * 2);
+      if (t60 > 0.5) loud += (amp * ear(f)) ** 2;
     }
-    // leather-and-bronze clapper: a few milliseconds of filtered strike
-    const lo = Math.exp(-2 * Math.PI * (1800 + 2200 * u) / sr);
-    const hi = Math.exp(-2 * Math.PI * (5200 + 2800 * u) / sr);
+    // The clapper's leather pad: a few milliseconds of soft, band-limited knock.
+    const lo = Math.exp(-2 * Math.PI * (700 + 1500 * u) / sr);
+    const hi = Math.exp(-2 * Math.PI * (2600 + 2600 * u) / sr);
     let a = 0, b = 0;
-    const clickN = Math.floor(sr * 0.03), clickTau = sr * (0.0055 - 0.002 * u);
-    for (let n = 0; n < clickN; n++) {
-      const x = (rnd() * 2 - 1) * Math.exp(-n / clickTau);
+    const knock = Math.floor(sr * 0.03), tau = sr * (0.0050 - 0.0020 * u);
+    for (let n = 0; n < knock; n++) {
+      const x = (rnd() * 2 - 1) * Math.exp(-n / tau);
       a = a * hi + x * (1 - hi);
       b = b * lo + a * (1 - lo);
-      s[n] += (a - b) * (0.55 + 0.2 * u);
+      s[n] += (a - b) * 0.42;
     }
-    const attack = Math.floor(sr * 0.0022), tail = Math.floor(sr * 0.12);
-    for (let n = 0; n < attack; n++) s[n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / attack);
-    for (let n = 0; n < tail; n++) s[len - 1 - n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / tail);
+    // Soft shoulders: a 2 ms rise, and the last stretch faded so no ring stops short.
+    const rise = Math.floor(sr * (0.0026 - 0.0010 * u)), fade = Math.floor(len * 0.4);
+    for (let n = 0; n < rise; n++) s[n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / rise);
+    for (let n = 0; n < fade; n++) s[len - 1 - n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / fade);
+    // Lean toward equal loudness across the choir, so basses carry and trebles
+    // do not shout, but never past the headroom.
     let peak = 1e-9;
     for (let n = 0; n < len; n++) peak = Math.max(peak, Math.abs(s[n]));
-    const out = new Float32Array(len), g = 0.68 / peak;
+    const g = Math.min(0.78 / peak, 0.40 * Math.pow(0.8 / Math.sqrt(loud), 0.6));
+    const out = new Float32Array(len);
     for (let n = 0; n < len; n++) out[n] = s[n] * g;
     return out;
   }
 
+  /* A stone parish church, two decorrelated channels: a short gap, a handful of early
+     reflections, then a tail whose highs die first. Each channel has unit energy. */
   function placeHall(sr = RATE) {
-    const seconds = 2.15, n = Math.floor(sr * seconds), out = [];
-    const taps = [[0.011, 0.42], [0.019, 0.33], [0.029, 0.27], [0.041, 0.20], [0.063, 0.14], [0.089, 0.09]];
+    const seconds = 2.4, n = Math.floor(sr * seconds), gap = 0.016, out = [];
+    // band edges in Hz and seconds to fall 60 dB
+    const bands = [[320, 2.5], [1100, 2.6], [2800, 2.1], [5600, 1.45], [9000, 0.8]];
+    const early = [[0.019, 0.60], [0.026, 0.48], [0.034, 0.42], [0.043, 0.36], [0.057, 0.30], [0.071, 0.24]];
     for (let c = 0; c < 2; c++) {
       const rnd = dice(1730 + c * 19), h = new Float32Array(n);
-      let lp = 0, dc = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / sr;
-        const bright = 0.16 + 0.52 * Math.exp(-t * 2.4);
-        const k = Math.exp(-2 * Math.PI * (1800 + 5200 * bright) / sr);
-        lp = lp * k + (rnd() * 2 - 1) * (1 - k);
-        dc = dc * 0.995 + lp * 0.005;
-        const grow = 1 - Math.exp(-t / 0.018);
-        h[i] = (lp - dc) * grow * Math.pow(10, -3 * t / 1.55);
+      const k = bands.map(([f]) => 1 - Math.exp(-2 * Math.PI * f / sr));
+      const fall = bands.map(([, t]) => Math.pow(10, -3 / (t * sr)));
+      const lp = bands.map(() => 0), env = bands.map(() => 1);
+      const from = Math.floor(gap * sr);
+      let dc = 0;
+      for (let i = from; i < n; i++) {
+        const x = rnd() * 2 - 1;
+        let below = 0, y = 0;
+        for (let j = 0; j < bands.length; j++) {
+          lp[j] += k[j] * (x - lp[j]);
+          y += (lp[j] - below) * env[j];                   // the slice between two edges
+          below = lp[j];
+          env[j] *= fall[j];
+        }
+        dc += 0.012 * (y - dc);                            // nothing below about 90 Hz
+        h[i] = (y - dc) * (1 - Math.exp(-(i - from) / (0.022 * sr)));
       }
-      for (const [at, g] of taps) {
-        const i = Math.floor(sr * at * (1 + (c ? 0.045 : -0.03) + (rnd() - 0.5) * 0.04));
-        for (let j = 0; j < 56 && i + j < n; j++) h[i + j] += (c ? -1 : 1) * g * (rnd() * 2 - 1) * Math.exp(-j / 10);
+      for (const [at, g] of early) {
+        const i = Math.floor(sr * at * (1 + (c ? 0.06 : -0.04) + (rnd() - 0.5) * 0.05));
+        const sign = rnd() < 0.5 ? -1 : 1;
+        for (let j = 0; j < 40; j++) h[i + j] += sign * g * 0.5 * Math.sin(Math.PI * (j + 0.5) / 40) * (0.75 + 0.5 * rnd());
       }
+      const tail = Math.floor(sr * 0.25);
+      for (let i = 0; i < tail; i++) h[n - 1 - i] *= i / tail;
       let e = 0;
       for (let i = 0; i < n; i++) e += h[i] * h[i];
       const norm = 1 / Math.sqrt(e);

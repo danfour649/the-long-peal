@@ -10,8 +10,9 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 
 ## What's on the site
 
-- 37 tuned handbells (C3–C6), cast in the browser from handbell partials: a clear strike pitch, a quieter hum, harmonic upper tones, and a short clapper. Low bells ring longer; fast notes are damped. No recordings.
-- A full concert of **10 carols**, playable straight through (~7 minutes) or one at a time, with the words shown line by line as they're rung, chord pads under the melody, stereo placement across the choir, and every bell lighting and swinging as it strikes.
+- 37 tuned handbells (C3–C6), cast in the browser the way real handbells are tuned: a clear fundamental, a second mode a twelfth above it, and the octave the ringing rim radiates by itself. There is no church-bell hum or minor third, so major chords ring sweetly. Harder strikes are brighter, low bells ring longer, and each bell is damped before it can blur the next chord. No recordings.
+- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung, and every bell lighting and swinging as it strikes.
+- Our own four-part settings: real chord progressions under the true tunes, with textures that change as a carol goes on (a few bells alone, running figures, waltz, march, full choir), introductions, second verses, and a broadening at the end.
 - Tap any bell to ring it yourself.
 
 ## The songs — all old, all public domain, no licence needed
@@ -41,16 +42,28 @@ Anything still in copyright was deliberately left off (e.g. *Carol of the Bells*
 python3 build.py
 ```
 
-That inlines the Radley fonts, the handbell foundry (`src/handbells.js`) and the concert engine (`src/concert.js`) into `src/page.html` and writes `index.html`.
+That inlines the Radley fonts and these scripts into `src/page.html` and writes `index.html`:
+
+| File | What it holds |
+|---|---|
+| `src/handbells.js` | The foundry: casts the 37 bells and the hall |
+| `src/carols.js` | The scores: tune, harmony, words and running order of each carol |
+| `src/arranger.js` | Voices the harmony, picks the textures, and decides when each bell is struck and damped |
+| `src/concert.js` | Plays the result on the audio clock and runs the page |
 
 ## Checking the build
 
 After rebuilding, run these checks with Node.js 22.4 or newer.
 
 ```
+node check/score_check.mjs
 node check/audio_check.mjs
 node check/browser_check.mjs
 ```
+
+- `score_check` compares every tune, note for note and beat for beat, with an independent published score (`check/tunes.mjs` lists the sources). It also counts every bar and looks for clashing notes, missing thirds and parallel fifths.
+- `audio_check` casts all 37 bells and checks pitch, level, decay and partials.
+- `browser_check` plays the built page in Chrome: transport, layout, scheduling and the final stereo mix.
 
 The browser check serves the local `index.html` on a temporary loopback port and launches headless Chromium or Google Chrome. Set `CHROME_BIN` to the browser executable if it is installed elsewhere.
 
