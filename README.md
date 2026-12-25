@@ -11,11 +11,11 @@ This version teaches the bells tunes instead: **a handbell orchestra that perfor
 ## What's on the site
 
 - 37 tuned handbells (C3–C6), cast in the browser the way real handbells are tuned: a clear fundamental, a second mode a twelfth above it, and the octave the ringing rim radiates by itself. There is no church-bell hum or minor third, so major chords ring sweetly. Harder strikes are brighter, low bells ring longer, and each bell is damped before it can blur the next chord. No recordings.
-- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. Twelve ringers in Santa hats stand behind a candlelit parlour table with a nativity, shortbread and cider. All thirty-seven brass bells sit on the tartan apron below, sized to their pitch, bass on the left. Each bell lifts before its note, swings on the beat and settles back onto the rack.
+- A full concert of **10 carols**, playable straight through (~11 minutes) or one at a time, with the words shown line by line as they're rung. Twelve ringers in Santa hats stand behind a candlelit parlour table with a nativity, shortbread and cider. Their gloved hands do the ringing: each hand dips just before its note, swings the bell up and out with a snap of the wrist on the beat, and brings it round to rest. All thirty-seven bells also stand along the tartan below for tapping, sized to their pitch, bass on the left (on a phone, set out like a keyboard).
 - Our own four-part settings: real chord progressions under the true tunes, with textures that change as a carol goes on (a few bells alone, running figures, waltz, march, full choir), introductions, second verses, and a broadening at the end.
 - An old-school tree with **thirty-seven lights, one for each bell**. Each glows when its bell is rung, low notes at the bottom and high notes under the star.
 - Tap a bell to ring that pitch, or tap a ringer to cycle through the bells in their care. All thirty-seven are also there as ordinary buttons for screen readers and the keyboard (one tab stop, then the arrow keys).
-- Made for phones first: the scene, the words and the Play button share the first screen, upright or on its side. The screen is kept awake while the bells ring. Leaving the page on a phone fades and pauses the choir, so the bells do not crackle as they die away, and coming back carries on from the same beat. On a computer the concert plays on behind other tabs.
+- Made for phones first: the scene, the words and the Play button share the first screen, upright or on its side. Held upright, the choir stands in two rows, so every hand is big enough to watch. The screen is kept awake while the bells ring. Leaving the page on a phone fades and pauses the choir, so the bells do not crackle as they die away, and coming back carries on from the same beat. On a computer the concert plays on behind other tabs.
 
 ## The songs — all old, all public domain, no licence needed
 
@@ -51,10 +51,10 @@ That inlines the Radley fonts, the WebP artwork from `src/art/` and these script
 | `src/handbells.js` | The foundry: casts the 37 bells and the hall |
 | `src/carols.js` | The scores: tune, harmony, words and running order of each carol |
 | `src/arranger.js` | Voices the harmony, picks the textures, and decides when each bell is struck and damped |
-| `src/choir.js` | Draws the twelve ringers and all 37 sized bells, animates each swing and lights the tree on the beat |
+| `src/choir.js` | Moves the ringers' twenty-four hands, gives each note to a hand, sets out all 37 bells and lights the tree on the beat |
 | `src/concert.js` | Plays the result on the audio clock and runs the page |
 
-The wide and upright choir plates, and the brass handbell sprite, are generated artwork. The tabletop keeps the nativity, shortbread and cider; the browser draws all thirty-seven live bells from the sprite along the tartan apron, sized to pitch. The matching ringer and tree light answer with each note. Reduced motion keeps the bells stationary and uses light to show the notes.
+The scene is generated artwork. In `src/art/`, `choir.webp` (wide) and `choir-upright.webp` (two rows) are the still pictures with the ringers' hands taken out. `hands.webp` holds those hands, cut from the same artwork, plus the stable roof and cider jug that stand in front of them; the browser draws the hands back in place and moves them. `handbell.webp` is the bell that stands along the tartan. The picture is never stretched. Reduced motion keeps the hands still and uses light to show the notes.
 
 `share.jpg` is the picture shown when the site is linked to, a still of the same scene.
 
@@ -70,7 +70,7 @@ node check/browser_check.mjs
 
 - `score_check` compares every tune, note for note and beat for beat, with an independent published score (`check/tunes.mjs` lists the sources). It also counts every bar and looks for clashing notes, missing thirds and parallel fifths.
 - `audio_check` casts all 37 bells and checks pitch, level, decay and partials.
-- `browser_check` plays the built page in Chrome: transport, layout on seven screen sizes, the rendered bells, tap targets and lights, leaving and returning on a phone, scheduling and the final stereo mix.
+- `browser_check` plays the built page in Chrome: transport, layout on seven screen sizes, tap targets and lights, that the right ringer's hands (and nobody else's) move on each note, that no box is drawn round anyone, that the title stays clear of the ringers, leaving and returning on a phone, scheduling and the final stereo mix.
 
 The browser check serves the local `index.html` on a temporary loopback port and launches headless Chromium or Google Chrome. Set `CHROME_BIN` to the browser executable if it is installed elsewhere.
 

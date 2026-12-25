@@ -97,18 +97,47 @@ try {
   // A tappable SVG alone is insufficient. Check for painted brass under
   // each target, including after the two-row layout changes on rotation.
   await evalJs(`window.bellsVisible = () => {
-    const canvas = document.querySelector("#scene canvas");
+    const canvas = document.querySelector("#scene .rank");
     const rect = canvas.getBoundingClientRect();
     const context = canvas.getContext("2d");
     return Array.from(document.querySelectorAll(".handbell .hit")).every(hit => {
       const box = hit.getBoundingClientRect();
-      const x = box.left + box.width / 2, y = box.top + box.height * .62;
+      const x = box.left + box.width / 2, y = box.bottom - 7;   // just above the rim
       const [r,g,b,a] = context.getImageData((x-rect.left)*canvas.width/rect.width,
         (y-rect.top)*canvas.height/rect.height,1,1).data;
       return a > 180 && r > 40;
     });
   }; true`);
   await waitFor("bellsVisible()");
+
+  // The part of the drawing a ringer's own hands move in, and how much of it changes
+  // over half a second. Glints are ignored: only the shapes count.
+  await evalJs(`(() => {
+    const canvas = document.querySelector("#scene .hands");
+    window.reach = i => {
+      const box = document.querySelectorAll(".ringer .hit")[i].getBoundingClientRect(), host = canvas.getBoundingClientRect();
+      const k = canvas.width / host.width, x = Math.max(0, box.left - host.left);
+      const data = canvas.getContext("2d").getImageData(x * k, (box.top - host.top) * k, box.width * k, box.height * k).data;
+      return data.filter((v, at) => at % 4 === 3);
+    };
+    window.handsMoved = (from, act) => new Promise(done => {
+      const rest = from.map(reach), most = from.map(() => 0), start = performance.now();
+      act();
+      const look = () => {
+        from.forEach((i, n) => {
+          const now = reach(i);
+          most[n] = Math.max(most[n], now.reduce((sum, v, at) => sum + (Math.abs(v - rest[n][at]) > 160), 0) / now.length);
+        });
+        if (performance.now() - start < 500) requestAnimationFrame(look); else done(most);
+      };
+      requestAnimationFrame(look);
+    });
+    // Nothing is ever drawn round a ringer: no frame, no fill.
+    window.boxes = () => Array.from(document.querySelectorAll("#parlour .hit")).filter(hit => {
+      const s = getComputedStyle(hit), o = getComputedStyle(hit.parentNode);
+      return s.stroke !== "none" || !["transparent", "rgba(0, 0, 0, 0)"].includes(s.fill) || o.outlineStyle !== "none";
+    }).length;
+  })()`);
 
   // Phones upright (with the browser's bars showing) and on their side, tablets, computers.
   for (const [width, height] of [[320, 568], [390, 664], [412, 800], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
@@ -129,12 +158,20 @@ try {
       bells: document.querySelectorAll(".handbell").length,
       play: document.getElementById("concert").getBoundingClientRect().bottom,
       origins: Array.from(document.querySelectorAll("#origin a"), a => ({ href: a.href, bottom: a.getBoundingClientRect().bottom, height: a.getBoundingClientRect().height })),
+      title: document.querySelector("#scene header").getBoundingClientRect().bottom,
+      hats: Math.min(...Array.from(document.querySelectorAll(".ringer .hit"), b => b.getBoundingClientRect().top)),
+      sides: Array.from(document.querySelectorAll(".ringer .hit"), b => b.getBoundingClientRect()).every(b => b.left > -8 && b.right < document.getElementById("scene").getBoundingClientRect().right + 8),
+      picture: getComputedStyle(document.getElementById("scene")).backgroundSize.split(" ").map(parseFloat),
+      upright: document.getElementById("scene").classList.contains("upright"),
       notesTop: document.getElementById("notes").getBoundingClientRect().top,
       sceneBottom: document.getElementById("scene").getBoundingClientRect().bottom,
       view: innerHeight
     })`);
     if (layout.overflow || layout.concert < 44 || layout.chip < 44 || layout.ringer < 44 || width < height && layout.scene < Math.min(width - 48, 640)) failures.push("layout at " + at + ": " + JSON.stringify(layout));
     if (Math.abs(layout.box / (layout.scene / layout.sceneHeight) - 1) > 0.02) failures.push("the room does not fill its frame at " + at);
+    if (Math.abs(layout.picture[0] / layout.picture[1] / (layout.upright ? 1080 / 1404 : 1280 / 720) - 1) > 0.005) failures.push("the picture is stretched at " + at);
+    if (layout.title > layout.hats + 4) failures.push("the title covers the ringers at " + at + ": " + layout.title + " over " + layout.hats);
+    if (!layout.sides) failures.push("a ringer is cut off at " + at);
     if (layout.play > height || layout.sceneBottom > height) failures.push("the scene and Play are not both on the first screen at " + at + ": " + JSON.stringify(layout));
     if (layout.notesTop < layout.view * 0.9) failures.push("about copy is not below the fold at " + at + ": " + layout.notesTop);
     // The project this one is forked from is named before anything else on the page.
@@ -193,7 +230,26 @@ try {
   await waitFor("document.querySelectorAll('.handbell')[36].classList.contains('rung') && document.querySelectorAll('.bulb')[36].firstElementChild.getAttribute('r') > 5");
   await evalJs("document.querySelector('.ringer').dispatchEvent(new MouseEvent('click'))");
   await waitFor("bellEls.C3.classList.contains('rung')");
-  await sleep(500);
+  await sleep(1500);
+  // The hands do the ringing: the ringer who has the bell swings it, and nobody else stirs.
+  for (const [bell, who] of [["C3", 0], ["D3", 0], ["F4", 5], ["C6", 11]]) {
+    const others = [0, 5, 11].filter(i => i !== who);
+    const moved = await evalJs(`handsMoved(${JSON.stringify([who, ...others])}, () => bellEls["${bell}"].click())`);
+    if (moved[0] < 0.01) failures.push("no hand moved to ring " + bell + ": " + moved[0]);
+    if (moved[1] > 0.002 || moved[2] > 0.002) failures.push("other hands moved for " + bell + ": " + moved);
+    if (await evalJs("boxes()")) failures.push("a box is drawn round a ringer or a bell");
+    await sleep(900);
+  }
+  // For anyone who has asked for less motion, the bells only glint.
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const calm = await evalJs(`handsMoved([0], () => bellEls.C3.click())`);
+  if (calm[0] > 0.002) failures.push("the hands move under reduced motion: " + calm[0]);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [] });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await evalJs(`document.querySelector(".ringer").focus()`);
+  if (await evalJs("boxes()")) failures.push("keyboard focus draws a box round a ringer");
+  if (await evalJs(`getComputedStyle(document.querySelector(".ringer .range")).opacity`) !== "1") failures.push("keyboard focus does not name the ringer's bells");
+  await evalJs("document.activeElement.blur()");
   if (await evalJs("songTime()") !== frozenAt) failures.push("tapping a bell moved the paused concert");
   const paused = await evalJs(`document.getElementById('pause').textContent`);
   if (paused !== "Resume") failures.push("pause did not switch to Resume");

@@ -42,43 +42,35 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #origin a:hover{text-decoration:underline}
 #origin svg{width:17px;height:17px}
 
-#scene{position:relative;isolation:isolate;container-type:size;
-  height:clamp(340px,47vw,calc(100vh - 175px));height:clamp(340px,47vw,calc(100svh - 175px));
-  background:#19150e url(art/choir.webp) center/100% 100% no-repeat;
+#scene{position:relative;isolation:isolate;container-type:size;overflow:hidden;
+  height:clamp(340px,56.25vw,calc(100vh - 175px));height:clamp(340px,56.25vw,calc(100svh - 175px));
+  background:var(--paper) url(art/choir.webp) var(--at,50% 12%)/var(--size,cover) no-repeat;
   user-select:none;-webkit-user-select:none}
 #scene.upright{background-image:url(art/choir-upright.webp)}
+/* Dusk behind the title, and the picture's edges melting into the page. */
 #scene:before,#scene:after{content:"";position:absolute;inset:0;pointer-events:none}
-#scene:before{background:linear-gradient(#080805ad,transparent 23%),radial-gradient(ellipse at 50% 32%,#100f0855,transparent 62%)}
-#scene:after{background:linear-gradient(transparent 95%,var(--paper))}
-#scene header{position:absolute;top:9%;width:100%;text-align:center;text-shadow:0 2px 14px #100a03,0 2px 40px #090602;pointer-events:none}
-h1{font-size:min(13cqh,6.45cqw);letter-spacing:-.041em;line-height:.94}
-h1 em{display:block;color:var(--gold);font-size:1.11em;letter-spacing:-.047em}
+#scene:before{background:linear-gradient(#0a0806d9,#0a080699 13%,transparent 30%)}
+#scene:after{z-index:1;--s0:var(--side,-200px);--s1:calc(var(--s0) + var(--side-melt,0px));--e0:var(--edge,-200px);--e1:calc(var(--e0) + var(--edge-melt,0px));background:
+  linear-gradient(90deg,var(--paper) var(--s0),transparent var(--s1),transparent calc(100% - var(--s1)),var(--paper) calc(100% - var(--s0))),
+  linear-gradient(var(--paper) var(--e0),transparent var(--e1),transparent calc(100% - var(--e1)),var(--paper) calc(100% - var(--e0))),
+  linear-gradient(transparent calc(100% - 14px),var(--paper))}
+#scene header{position:absolute;z-index:2;top:max(6.2%,18px);width:100%;text-align:center;text-shadow:0 1px 3px #0a0603,0 2px 18px #0a0603,0 0 46px #0a0603;pointer-events:none}
+h1{font-size:min(9.6cqh,4.4cqw);letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
+h1 em{color:var(--gold);letter-spacing:-.035em}
 .kicker,#songtitle{font:500 clamp(10px, .85vw, 14px)/1.5 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
-.kicker{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2.8cqh}
+.kicker{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:.6cqh}
 .kicker:before,.kicker:after{content:"";width:5.3cqw;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
 .kicker:after{transform:scaleX(-1)}
 #scene canvas,#parlour{position:absolute;inset:0;width:100%;height:100%;display:block}
 #scene canvas{pointer-events:none}
 #parlour{z-index:1}
-#scene:after{z-index:2}
-.ringer{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
-.ringer:focus-visible .hit{stroke:var(--gold);stroke-width:2}
-.ringer.rung .hit{fill:#f0d48a1a;stroke:#efcc87;stroke-width:1.5}
-.handbell{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
-.handbell:focus-visible .hit,.ringer:focus-visible .hit{stroke:var(--gold);stroke-width:2}
-.handbell text{fill:#ffe4a3;stroke:#100d07;stroke-width:3px;paint-order:stroke;font-size:16px;pointer-events:none}
-/* Falling snow stays behind the window frame. */
-.snow{display:none;position:absolute;inset:0 83% 36% 0;overflow:hidden;
-  mask-image:linear-gradient(90deg,#000 32%,transparent 32% 38%,#000 38% 70%,transparent 70% 75%,#000 75%)}
-.upright .snow{right:87%;bottom:48%;mask-image:linear-gradient(90deg,#000 44%,transparent 44% 54%,#000 54% 81%,transparent 81%)}
-.snow i{position:absolute;top:-4px;width:2px;height:2px;background:#e8f5ff;border-radius:50%;opacity:.6;box-shadow:0 0 3px #c8e1fa;animation:snowfall linear infinite}
-.snow i:nth-child(3n){width:3px;height:3px;opacity:.32}
-@keyframes snowfall{to{transform:translate(2cqw,67cqh)}}
-.flame circle{animation:flicker 1.7s infinite alternate}
-@keyframes flicker{0%,45%,73%,100%{opacity:.29}20%,54%,80%{opacity:.61}38%,69%{opacity:.44}}
-@container (max-aspect-ratio:138/100){
-  #scene header{top:max(12%,50px)}
-  h1{font-size:min(11.8cqw,10.5cqh)}
+.ringer,.handbell{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none!important}
+#parlour text{fill:#ffe4a3;stroke:#100d07;stroke-width:3px;paint-order:stroke;font-size:16px;pointer-events:none}
+.range{opacity:0}
+.ringer:focus-visible .range{opacity:1}
+@container (max-aspect-ratio:115/100){
+  #scene header{top:46px}
+  h1{font-size:min(8.7cqw,46px)}
 }
 
 #desk{position:relative;text-align:center;max-width:700px;padding:4px 18px 32px;margin:auto}
@@ -140,9 +132,9 @@ footer{font-size:15px;overflow-wrap:anywhere}
 @media(orientation:landscape) and (max-height:520px){
   #hero{display:grid;grid-template-columns:1.65fr 1fr;align-items:center}
   #scene{height:100svh}
-  #scene:after{background:linear-gradient(90deg,transparent 90%,var(--paper))}
-  #scene header{top:14%}
-  h1{font-size:min(11cqw,9cqh)}
+  #scene header{top:44px}
+  .kicker{display:none}
+  h1{font-size:min(6.6cqw,9cqh)}
   #desk{padding:40px 12px 4px}
   #bells{grid-column:1/-1}
   #concert{font-size:17px;padding:10px 16px}
@@ -164,9 +156,9 @@ footer{font-size:15px;overflow-wrap:anywhere}
       <p class="kicker">A parlour concert</p>
       <h1>The Christmas <em>Handbells</em></h1>
     </header>
-    <div class="snow" aria-hidden="true"></div>
     <svg id="parlour" role="group" aria-label="A Christmas handbell choir of twelve ringers and thirty-seven bells. Select a bell to ring it."></svg>
-    <canvas aria-hidden="true"></canvas>
+    <canvas class="rank" aria-hidden="true"></canvas>
+    <canvas class="hands" aria-hidden="true"></canvas>
   </div>
   <div id="desk">
     <div id="songtitle">The Choir of Thirty-Seven Bells</div>
