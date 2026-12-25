@@ -7,28 +7,44 @@ const foundrySrc = document.getElementById("foundry").textContent;
 { const el = document.createElement("script"); el.textContent = foundrySrc; document.head.appendChild(el); }
 const RATE = HandbellFoundry.RATE;
 const bellsEl = document.getElementById("bells"), bellEls = {};
+/* Each pictured instrument plays a group of pitches. These buttons are the
+   same thirty-seven bells one by one, for screen readers and the keyboard: a single tab
+   stop, with the arrow keys moving along the row, which shows itself while in use. */
 for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
-  const name = Arranger.name(m), size = 58 - ((m - HandbellFoundry.LOW) * 1.0);
+  const name = Arranger.name(m);
   const b = document.createElement("button");
-  b.type = "button"; b.className = "bell"; b.title = "Ring the " + name + " handbell";
+  b.type = "button"; b.className = "bell"; b.textContent = name;
+  b.tabIndex = m === HandbellFoundry.LOW ? 0 : -1;
   b.setAttribute("aria-label", "Ring the " + name + " handbell");
-  b.innerHTML = `<svg viewBox="0 0 60 64" style="height:${Math.max(30, size)}px"><path class="body" d="M26 4h8v5c7 1 11 7 12 15 1 10 3 15 9 20v5H5v-5c6-5 8-10 9-20 1-8 5-14 12-15z"/><path class="lip" d="M5 49h50v4H5z"/><circle cx="30" cy="59" r="4.5" fill="#6d1522"/></svg><small>${name}</small>`;
-  b.addEventListener("click", () => { ensureCtx(); whenCast(() => tap(name)); });
+  b.addEventListener("click", () => tapBell(m));
   bellsEl.appendChild(b); bellEls[name] = b;
 }
+bellsEl.addEventListener("keydown", e => {
+  const all = [...bellsEl.children], at = all.indexOf(e.target);
+  const to = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const next = all[Math.max(0, Math.min(all.length - 1, to))];
+  all[at].tabIndex = -1;
+  next.tabIndex = 0;
+  next.focus();
+});
+function tapBell(m) {
+  ensureCtx();
+  whenCast(() => { tap(Arranger.name(m)); Choir.say(m); });
+}
+Choir.mount(document.getElementById("scene"), tapBell);
+
 const flashTimers = new Map();
-function flash(...names) {
-  const els = names.map(name => bellEls[name]);
-  for (const el of els) el.classList.remove("rung");
-  void bellsEl.offsetWidth;                                // restart the swing, one reflow for all
-  names.forEach((name, i) => {
-    clearTimeout(flashTimers.get(name));
-    els[i].classList.add("rung");
-    flashTimers.set(name, setTimeout(() => {
-      els[i].classList.remove("rung");
-      flashTimers.delete(name);
-    }, 900));
-  });
+function flash(name, vel) {
+  const el = bellEls[name];
+  clearTimeout(flashTimers.get(name));
+  el.classList.add("rung");
+  Choir.ring(Arranger.midi(name), vel);
+  flashTimers.set(name, setTimeout(() => {
+    el.classList.remove("rung");
+    flashTimers.delete(name);
+  }, 900));
 }
 
 let ctx = null, master = null, dry = null, hall = null, strips = {}, cast = {}, hallIR = null, ready = false, wanting = [];
@@ -86,11 +102,13 @@ function resampleHall(channels, to) {
   }), to);
 }
 
+const LEVEL = 0.9;
 function ensureCtx() {
   if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
   if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* not supported */ }
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "balanced" });
-  master = node("Gain", { gain: 0.9 });
+  // A deep buffer: a busy phone would rather answer a tap a moment late than crackle.
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
+  master = node("Gain", { gain: LEVEL });
   dry = node("Gain", { gain: 0.8 });
   const hp = node("BiquadFilter", { type: "highpass", frequency: 70, Q: 0.6 });
   const body = node("BiquadFilter", { type: "peaking", frequency: 300, Q: 0.7, gain: -1.5 });
@@ -157,26 +175,32 @@ function tap(name) {
   const when = ctx.currentTime + 0.012;
   if (taps.has(name)) damp(taps.get(name), when, 0.012);
   taps.set(name, ring(name, when, 0.82));
-  flash(name);
+  flash(name, 0.82);
 }
 
 /* ================= The concert ================= */
 let playing = false, paused = false, frame = 0, songIdx = -1, concert = false;
-let score, trim, booked, flashPos, lyricPos, bookCue, endCue, audioOrigin, frozen, pendingStart;
+let score, trim, booked, flashPos, liftPos, lyricPos, bookCue, endCue, audioOrigin, frozen, pendingStart;
 // Strikes are handed to the audio clock this many seconds ahead. Long enough to ride
 // out a sleeping tab, short enough that a phone never holds a whole carol of nodes.
 let horizon = 10;
 const scores = [], scoreOf = i => scores[i] ??= Arranger.perform(SONGS[i]);
 const $ = id => document.getElementById(id);
 const cardsEl = $("cards");
+const glide = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 SONGS.forEach((s, i) => {
   const c = document.createElement("div"); c.className = "card"; c.id = "card" + i;
-  c.innerHTML = `<h3>${i + 1}. ${s.title}</h3><p class="meta">${s.by}<br>${s.year}<span></span></p><p class="pd">${s.pd}</p><button class="btn play" type="button">Ring this carol</button>`;
-  c.querySelector("button").addEventListener("click", () => startSong(i, false));
+  c.innerHTML = `<button class="chip" type="button"><span>${String(i + 1).padStart(2, "0")}</span>${s.title} <small></small></button>`;
+  c.querySelector("button").addEventListener("click", () => {
+    startSong(i, false);
+    // Picked from further down the page: bring the bells back into view.
+    const box = $("scene").getBoundingClientRect();
+    if (box.top < -box.height / 3) $("scene").scrollIntoView({ block: "center", behavior: glide() });
+  });
   cardsEl.appendChild(c);
   setTimeout(() => {
     const secs = Math.round(scoreOf(i).dur);
-    c.querySelector("span").textContent = ` · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    c.querySelector("small").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
   }, 30 * i);
 });
 
@@ -218,6 +242,7 @@ function silence(ringOut = false) {
     bellEls[name].classList.remove("rung");
   }
   flashTimers.clear();
+  Choir.hush();
 }
 
 function startSong(i, inConcert, ringOut = false) {
@@ -241,8 +266,11 @@ function beginSong(i, inConcert) {
   score = scoreOf(i);
   trim = s.trim ?? 1;
   playing = true;
-  $("card" + i).classList.add("playing");
-  $("songtitle").textContent = s.title + " — " + s.year;
+  const card = $("card" + i);
+  card.classList.add("playing");
+  card.firstElementChild.setAttribute("aria-current", "true");
+  cardsEl.scrollTo({ left: card.offsetLeft - (cardsEl.clientWidth - card.offsetWidth) / 2, behavior: glide() });
+  $("songtitle").innerHTML = `${s.title}<span class="wide"> — ${s.year}</span>`;
   $("nowline").textContent = "Now ringing: " + s.title + " (" + s.by + ")";
   $("pause").hidden = false;
   playFrom(0);
@@ -260,10 +288,20 @@ function playFrom(position) {
     const ev = notes[booked], offset = position - ev.at;
     if (offset < cast[ev.midi].duration && !(ev.damp && offset >= ev.damp)) strike(ev, start, offset);
   }
-  flashPos = booked;
+  flashPos = liftPos = booked;
   book();
   endCue = cue(audioOrigin + score.dur + 2.2, finishSong);
   tick();
+  keepAwake();
+}
+
+// Stop where we are, ready for playFrom(frozen).
+function hold() {
+  frozen = songTime();
+  paused = true;
+  silence();
+  $("pause").textContent = "Resume";
+  keepAwake();
 }
 
 function strike(ev, when, offset = 0) {
@@ -277,25 +315,30 @@ function book() {
   bookCue = booked < notes.length ? cue(ctx.currentTime + horizon / 2, book) : null;
 }
 
+// The picture and the words follow what is being heard, which on a phone or a wireless
+// speaker can trail the audio clock by a good fraction of a second.
+const LEAD = 0.11;
 function tick() {
-  const elapsed = songTime();
-  while (lyricPos < score.lyrics.length && score.lyrics[lyricPos].at <= elapsed) {
-    $("lyric").textContent = score.lyrics[lyricPos++].lyric || "♪";
+  const { notes, lyrics } = score, heard = songTime() - (ctx.outputLatency || 0);
+  while (lyricPos < lyrics.length && lyrics[lyricPos].at <= heard) {
+    $("lyric").textContent = lyrics[lyricPos++].lyric || "♪";
   }
-  const struck = [];
-  while (flashPos < score.notes.length && score.notes[flashPos].at <= ctx.currentTime - audioOrigin) {
-    const ev = score.notes[flashPos++];
-    if (elapsed - ev.at < 0.15) struck.push(ev.note);
+  while (liftPos < notes.length && notes[liftPos].at <= heard + LEAD) {
+    const ev = notes[liftPos++];
+    if (ev.at > heard) Choir.lift(ev.midi, ev.at - heard);
   }
-  if (struck.length) flash(...struck);
-  $("bar").style.width = Math.min(100, elapsed / score.dur * 100) + "%";
+  while (flashPos < notes.length && notes[flashPos].at <= heard) {
+    const ev = notes[flashPos++];
+    if (heard - ev.at < 0.15) flash(ev.note, ev.vel);
+  }
+  $("bar").style.transform = `scaleX(${Math.max(0, Math.min(1, heard / score.dur))})`;
   frame = requestAnimationFrame(tick);
 }
 
 function finishSong() {
   if (concert && songIdx < SONGS.length - 1) return startSong(songIdx + 1, true, true);
   stop(true);
-  $("bar").style.width = "100%";
+  $("bar").style.transform = "scaleX(1)";
   $("nowline").textContent = concert ? "That's the concert — Merry Christmas! Tap any carol to hear it again." : "Finished. Pick another carol, or play the whole concert.";
   $("lyric").textContent = "— Merry Christmas —";
 }
@@ -306,31 +349,83 @@ function stop(ringOut = false) {
   silence(ringOut);
   $("concert").hidden = false;
   $("pause").hidden = $("stop").hidden = true;
-  $("bar").style.width = "0%";
-  document.querySelector(".card.playing")?.classList.remove("playing");
+  $("bar").style.transform = "scaleX(0)";
+  const card = document.querySelector(".card.playing");
+  card?.classList.remove("playing");
+  card?.firstElementChild.removeAttribute("aria-current");
+  keepAwake();
 }
 
+const idle = { title: $("songtitle").textContent, lyric: $("lyric").textContent };
 $("concert").addEventListener("click", () => startSong(0, true));
 $("stop").addEventListener("click", () => {
   stop();
   $("nowline").textContent = "Stopped. The bells are waiting.";
-  $("lyric").textContent = "—";
-  $("songtitle").textContent = "The Choir of Thirty-Seven Bells";
+  $("lyric").textContent = idle.lyric;
+  $("songtitle").textContent = idle.title;
 });
 $("pause").addEventListener("click", () => {
   if (!playing) return;
+  carryOn = false;
   if (paused) {
     ensureCtx();
     playFrom(frozen);
-  } else {
-    frozen = songTime();
-    paused = true;
-    silence();
-    $("pause").textContent = "Resume";
-  }
+  } else hold();
 });
 
 $("nowline").textContent = "Tuning the bells…";
 whenCast(() => {
   if (!pendingStart && $("nowline").textContent === "Tuning the bells…") $("nowline").textContent = "The bells are tuned and waiting.";
 });
+
+/* ================= Coming and going ================= */
+/* A phone starves the audio of a page it has put in the background, and the bells
+   crackle as they die away. So on phones and tablets the choir fades, stops where it is
+   and lets the audio sleep, then carries on from the same beat when the page returns.
+   A computer has power to spare, and there the concert plays on behind other tabs. */
+const handheld = matchMedia("(hover: none) and (pointer: coarse)");
+let away = false, carryOn = false;
+
+function leave() {
+  if (!ctx || away || !handheld.matches) return;
+  away = true;
+  const ringing = playing && !paused;
+  carryOn ||= ringing;
+  if (ringing) hold();
+  else silence();
+  const now = ctx.currentTime;
+  master.gain.cancelScheduledValues(now);
+  master.gain.setTargetAtTime(0, now, 0.015);
+  // Timed by the audio clock, because a hidden page's timers run late.
+  cue(now + 0.1, () => { if (away) ctx.suspend(); });
+}
+
+async function comeBack() {
+  if (!away) return;
+  away = false;
+  const now = ctx.currentTime;
+  master.gain.cancelScheduledValues(now);
+  master.gain.setTargetAtTime(LEVEL, now, 0.02);
+  // Some phones wake the audio only at the next touch. Until then the button honestly
+  // says Resume, and whichever comes first, the touch or the audio, starts the choir.
+  if (ctx.state !== "running") try { await ctx.resume(); } catch { return; }
+  if (carryOn && !away && playing && paused) playFrom(frozen);
+  if (!away) carryOn = false;
+}
+document.addEventListener("visibilitychange", () => document.hidden ? leave() : comeBack());
+window.addEventListener("pagehide", leave);
+window.addEventListener("pageshow", comeBack);
+
+/* Eleven minutes is longer than a phone waits before it dims and locks, which would now
+   stop the concert. Ask it to stay awake for as long as the bells are ringing. */
+let lamp = null, asking = false;
+async function keepAwake() {
+  const wanted = () => playing && !paused && !document.hidden;
+  if (!wanted()) { lamp?.release(); lamp = null; return; }
+  if (asking || lamp && !lamp.released || !navigator.wakeLock) return;
+  asking = true;
+  try { lamp = await navigator.wakeLock.request("screen"); } catch { /* low battery, or not allowed */ }
+  asking = false;
+  if (!wanted()) { lamp?.release(); lamp = null; }
+}
+document.addEventListener("visibilitychange", keepAwake);
