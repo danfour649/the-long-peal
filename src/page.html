@@ -47,6 +47,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bell.rung{animation:swing .9s ease-out}
 .bell.rung .body,.bell.rung .lip{fill:var(--gold2)}
 .bell.rung small{color:var(--gold2)}
+@media (max-width:1279px){
+  #bells{display:grid;grid-template-columns:repeat(19,1fr);justify-items:center;gap:8px 2px}
+  .bell{width:100%}
+  .bell small{font-size:12px}
+}
+@media (max-width:899px){#bells{grid-template-columns:repeat(13,1fr)}}
+@media (max-width:599px){#bells{grid-template-columns:repeat(8,1fr)}}
+@media (max-width:369px){#bells{grid-template-columns:repeat(7,1fr)}}
 @keyframes swing{0%{transform:rotate(0)}18%{transform:rotate(-9deg)}42%{transform:rotate(7deg)}64%{transform:rotate(-4deg)}82%{transform:rotate(2deg)}100%{transform:rotate(0)}}
 #lyric{text-align:center;font-size:clamp(22px,3.4vw,36px);color:#fff;min-height:1.5em;padding:10px 0 2px}
 #songtitle{text-align:center;color:var(--gold);font-size:19px;letter-spacing:.14em;text-transform:uppercase}
@@ -63,11 +71,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card .play{align-self:end;margin-top:6px;justify-self:start;min-height:40px;padding:2px 16px;font-size:16px}
 #about{background:var(--berry);color:#ffeedd}
 #about .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:26px}
+.origins{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:16.5px}
 td,th{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--gold2);font-weight:400}
 footer{background:#080b20;color:var(--muted);padding:34px max(5vw,16px);font-size:16px}
-footer .in{gap:10px}
+footer .in{gap:10px;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -111,6 +120,7 @@ footer .in{gap:10px}
     <div><h3>What we left off, on purpose</h3><p>Anything still in copyright: no <i>Carol of the Bells</i> (its famous English words date from 1947), no 20th-century favourites, nothing that would need a performing-rights licence or a publisher&rsquo;s permission. If a song&rsquo;s age was in any doubt, it didn&rsquo;t make the programme.</p></div>
     <div><h3>How the bells sound</h3><p>There are no recordings. Each of the thirty-seven handbells is cast in your browser from tuned partials &mdash; a clear strike pitch, a quieter hum an octave below, and a short bronze clapper &mdash; then placed across a stereo choir and a small hall. Low bells ring longer, trebles die sooner, and fast notes are damped the way a ringer&rsquo;s gloved hand would stop them.</p></div>
   </div>
+  <div class="origins" tabindex="0" role="region" aria-label="Carol credits">
   <table aria-label="Origins of the carols">
     <tr><th>Carol</th><th>Words</th><th>Tune</th><th>Status</th></tr>
     <tr><td>God Rest Ye Merry, Gentlemen</td><td>Traditional English</td><td>Traditional, printed 1833</td><td>Public domain</td></tr>
@@ -124,6 +134,7 @@ footer .in{gap:10px}
     <tr><td>We Three Kings</td><td>John Henry Hopkins Jr., 1857</td><td>Hopkins, 1857</td><td>Public domain</td></tr>
     <tr><td>Jingle Bells</td><td>James Lord Pierpont, 1857</td><td>Pierpont, 1857</td><td>Public domain</td></tr>
   </table>
+  </div>
 </div></section>
 
 <footer><div class="in">

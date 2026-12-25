@@ -87,6 +87,16 @@ try {
   if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
 
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 768 });
+    const layout = await evalJs(`({
+      overflow: document.body.scrollWidth > innerWidth,
+      target: Math.min(...Array.from(document.querySelectorAll(".bell"), b => b.getBoundingClientRect().width))
+    })`);
+    if (layout.overflow || layout.target < (width < 768 ? 36 : 24)) failures.push("bell layout at " + width + "px: " + JSON.stringify(layout));
+  }
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+
   const scoreErrors = await evalJs(`SONGS.flatMap((song, i) => {
     const { notes } = buildQueue(i);
     const melody = notes.filter(ev => !ev.chord);
