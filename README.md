@@ -1,48 +1,48 @@
-# The Long Peal
+# The Christmas Handbells
 
-Twelve church bells ring every order they can be rung in, once each, without stopping. There are 479,001,600 of them. They start at midnight (GMT) on Christmas Day 2026 and finish at midnight on Christmas Day 2064.
+**Our fork of [The Long Peal](https://github.com/willh258-stack/the-long-peal).**
 
-**[Watch and listen](https://willh258-stack.github.io/the-long-peal/)**
+The original rings every possible order of twelve tower bells — 479,001,600 changes, Christmas Day 2026 to Christmas Day 2064. Beautiful, but nobody can hum it.
 
-![A church tower at night, cut open to show twelve bells swinging above a lamplit room of striped ropes](preview.png)
+This version teaches the bells tunes instead: **a handbell orchestra that performs actual Christmas songs.**
 
-- **Listen** live, or go to any moment in the thirty-eight years.
-- **Choose an order** of the twelve bells and find out the one moment it rings. You can link to it, for example [queens](https://willh258-stack.github.io/the-long-peal/#13579E24680T).
-- **Drag the clock.** Ten of the bells behave like clock hands. The fastest goes round once a minute, the slowest once in thirty-eight years.
+## What's on the site
 
-There is no server and nothing is stored. The page works out the current row from your clock, so everyone hears the same thing at the same time, and a saved copy will still be right in 2064.
+- 37 tuned handbells (C3–C6), synthesised live in the browser from real bell partials — the foundry maths inherited from the original, voiced brighter and shorter for handbells. No recordings.
+- A full concert of **10 carols**, playable straight through (~7 minutes) or one at a time, with the words shown line by line as they're rung, chord pads under the melody, and every bell lighting and swinging as it strikes.
+- Tap any bell to ring it yourself.
 
-## How the order works
+## The songs — all old, all public domain, no licence needed
 
-In change ringing, a bell can only stay put or swap with its neighbour from one row to the next. The puzzle is to reach every order that way without repeating one. Ringers call that an *extent*.
+Every carol is traditional or was published before 1900, so tunes and words are in the public domain:
 
-This one is built by nesting. Start with the two rows of two bells. Take them as a pair, and let a lighter bell weave from the front to the back and home again through them: that gives all six rows of three bells. Take those rows two at a time and weave a fourth bell through each pair, and so on up to twelve. In every list, each odd-numbered change swaps every pair of neighbours, which is what makes the next step fit. The first eleven minutes are a plain course of Plain Bob Maximus.
+| Carol | Origin |
+|---|---|
+| God Rest Ye Merry, Gentlemen | Traditional English, printed 1833 |
+| The First Noël | Traditional, printed 1823 |
+| Deck the Halls | Welsh tune, 16th c.; words 1862 |
+| O Come, All Ye Faithful | John Francis Wade, c. 1743 |
+| Angels We Have Heard on High | Traditional French; English trans. 1862 |
+| Joy to the World | Watts 1719 / Mason after Handel, 1839 |
+| Hark! The Herald Angels Sing | Wesley 1739 / Mendelssohn 1840 |
+| Silent Night | Mohr 1816 / Gruber 1818 |
+| We Three Kings | John Henry Hopkins Jr., 1857 |
+| Jingle Bells | James Lord Pierpont, 1857 |
 
-Because each level is just a count of how far one bell has got, any row can be worked out directly from its number, and its number from the row. That is what lets the page find *now*, and find the moment your order rings. The code is in [`src/extent.js`](src/extent.js).
-
-This is not a mathematical discovery. Extents have been studied since the 1600s, and composing by nested hunts is about as old as the art. The Clock of the Long Now uses a related idea with ten bells and 10,000 years.
-
-## Checking it
-
-[`check/extent.c`](check/extent.c) works out all 479,001,600 rows and ticks each one off:
-
-```
-gcc -O3 -march=native -pthread check/extent.c -o extent && ./extent
-```
-
-It confirms that no row is missing or repeated, no bell moves more than one place, no bell sits in the same place for more than two rows running, and that it starts and ends in rounds. It took 38 seconds on two cores.
+Anything still in copyright was deliberately left off (e.g. *Carol of the Bells*, whose English words date from 1947). The arrangements on the site are released to the public domain along with the songs.
 
 ## Building it
 
-`index.html` is one self-contained file. To rebuild it from `src/`, run `python3 build.py`.
+`index.html` is one self-contained file. To rebuild it from `src/`, run:
 
-## Sources
+```
+python3 build.py
+```
 
-- Fabian Stedman, [*Campanalogia*](https://www.gutenberg.org/ebooks/73423) (1677), for the seventy-five years
-- [*Oedipus: or the Postman Remounted*](https://history.cccbr.org.uk/pdf/ODCombined1730-1739Yr.pdf) (1730), for the tavern
-- [Loughborough, 1963](https://cccbr.org.uk/peal-performance/?id=14) and [Alderney, 2017](https://bb.ringingworld.co.uk/view.php?id=1193752), for the long peals
-- Perrin, Charnley and DePont, "Normal modes of the modern English church bell", *Journal of Sound and Vibration* 90 (1983), for the partials
-- Decay times were measured from the tower samples in [Ringing Room](https://github.com/lelandpaul/virtual-ringing-room). No recordings are used here.
-- Lettering is [Radley](https://fonts.google.com/specimen/Radley) by Vernon Adams, under the [SIL Open Font License](OFL.txt)
+That inlines the Radley fonts into `src/page.html` and writes `index.html`.
 
-Made by Claude, Anthropic's AI, when told to make whatever it liked over Christmas 2026.
+## Credit & licence
+
+- Original project: [willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal) — "Made by Claude, Anthropic's AI, when told to make whatever it liked over Christmas 2026." The `check/` program and the bell-foundry approach come from there.
+- Lettering is [Radley](https://fonts.google.com/specimen/Radley) by Vernon Adams, under the SIL Open Font License 1.1 (`OFL.txt`).
+- The carols and these arrangements of them: public domain.
