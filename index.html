@@ -521,6 +521,7 @@ function buildQueue(i) {
       notes.push({
         at: Math.max(0, t + human),
         note: n,
+        duration: dur,
         vel: 0.74 * phraseShape * accent * velJ,
         chord: false,
         damp: dur < 0.50 ? dur * 0.90 : 0
@@ -530,7 +531,13 @@ function buildQueue(i) {
     t += spb * 0.55;
   });
   notes.sort((a, b) => a.at - b.at);
-  return { notes, lyrics, dur: t };
+  // A rolled chord can reach a bell already carrying the tune. Re-striking
+  // that bell would damp the louder melody and replace it with a quiet pad.
+  const melody = notes.filter(ev => !ev.chord);
+  const strikes = notes.filter(ev => !ev.chord || !melody.some(m =>
+    m.note === ev.note && m.at - 0.004 <= ev.at && ev.at < m.at + m.duration
+  ));
+  return { notes: strikes, lyrics, dur: t };
 }
 
 function songTime() {

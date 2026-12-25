@@ -87,6 +87,23 @@ try {
   if (await evalJs("document.querySelectorAll('#bells .bell').length") !== 37) failures.push("expected 37 bells");
   if (await evalJs("document.querySelectorAll('#cards .card').length") !== 10) failures.push("expected 10 cards");
 
+  const scoreErrors = await evalJs(`SONGS.flatMap((song, i) => {
+    const { notes } = buildQueue(i);
+    const melody = notes.filter(ev => !ev.chord);
+    const expected = song.phrases.flatMap(p => p.notes.map(([note]) => note));
+    const errors = [];
+    if (melody.map(ev => ev.note).join() !== expected.join()) errors.push(song.title + ": melody changed");
+    if (!notes.some(ev => ev.chord)) errors.push(song.title + ": missing accompaniment");
+    if (notes.some(ev => !bellEls[ev.note])) errors.push(song.title + ": unknown bell");
+    for (const pad of notes.filter(ev => ev.chord)) {
+      if (melody.some(m => m.note === pad.note && m.at <= pad.at && pad.at < m.at + m.duration)) {
+        errors.push(song.title + ": chord interrupts " + pad.note + " at " + pad.at);
+      }
+    }
+    return errors;
+  })`);
+  failures.push(...scoreErrors);
+
   await evalJs(`document.getElementById('concert').click()`);
   await sleep(1800);
   const playing = await evalJs(`({
