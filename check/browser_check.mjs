@@ -238,5 +238,5 @@ try {
     chrome.kill("SIGTERM");
     await exited;
   }
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
