@@ -1,5 +1,5 @@
 """Puts the page together: src/ in, one self-contained index.html out."""
-import base64, html, pathlib
+import base64, pathlib
 
 here = pathlib.Path(__file__).parent
 src = lambda name: (here / 'src' / name).read_text(encoding='utf8')
@@ -11,8 +11,7 @@ for style, name in (('normal', 'radley.woff2'), ('italic', 'radley-italic.woff2'
 
 page = src('page.html')
 page = page.replace('/*FONTS*/', fonts.strip())
-page = page.replace('<!--CODE-->', html.escape((here / 'check/extent.c').read_text().rstrip(), quote=False))
-page = page.replace('<!--FOUNDRY-->', src('foundry.js').rstrip())
-page = page.replace('<!--SCRIPTS-->', '\n'.join(src(n + '.js').rstrip() + '\n' for n in ('extent', 'sky', 'scene', 'sound', 'main')).rstrip())
+page = page.replace('<!--HANDBELLS-->', src('handbells.js').rstrip())
+page = page.replace('<!--CONCERT-->', '\n\n'.join(src(f).rstrip() for f in ('carols.js', 'arranger.js', 'concert.js')))
 (here / 'index.html').write_text(page, encoding='utf8')
 print('index.html', len(page.encode()) // 1024, 'KB')
