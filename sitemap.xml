@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://christmasbells.ca/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://christmasbells.ca/share.jpg</image:loc>
+      <image:title>The Christmas Handbells</image:title>
+      <image:caption>A twelve-person Christmas handbell choir behind a tartan table with a nativity, shortbread and cider.</image:caption>
+    </image:image>
+  </url>
+</urlset>

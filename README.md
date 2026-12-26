@@ -1,6 +1,6 @@
 # The Christmas Handbells
 
-**🔔 Live site: [christmas-handbells.vercel.app](https://christmas-handbells.vercel.app)**
+**🔔 Live site: [christmasbells.ca](https://christmasbells.ca)** (also at [christmas-handbells.vercel.app](https://christmas-handbells.vercel.app))
 
 **Our fork of [The Long Peal](https://github.com/willh258-stack/the-long-peal)** — the original implementation is at [github.com/willh258-stack/the-long-peal](https://github.com/willh258-stack/the-long-peal), live at [willh258-stack.github.io/the-long-peal](https://willh258-stack.github.io/the-long-peal/). This fork's source is here, and its live site is the one above; the site in turn links back to both repos.
 
