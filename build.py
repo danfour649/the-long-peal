@@ -20,11 +20,17 @@ for name in ('choir', 'choir-upright', 'hands', 'handbell'):
 (here / 'index.html').write_text(page, encoding='utf8')
 print('index.html', len(page.encode()) // 1024, 'KB')
 
-# The pocket player other sites can iframe: same foundry and carols, a
-# scheduler of its own, no choir scene and no fonts to keep it light.
-embed = src('embed.html')
-embed = embed.replace('<!--HANDBELLS-->', src('handbells.js').rstrip())
-embed = embed.replace('<!--SONGS-->', '\n\n'.join(src(f).rstrip() for f in ('carols.js', 'arranger.js')))
-embed = embed.replace('<!--PLAYER-->', src('embed.js').rstrip())
+# The embeddable version: the same page, with everything below the hero
+# folded away and the hero stretched to fill the frame, so another site can
+# iframe the choir itself — identical art, identical bells, identical code.
+embed_css = """<style id="embed-css">
+nav#origin,#programme,#notes,footer{display:none!important}
+html,body{height:100%}
+body{overflow:hidden}
+#hero{display:flex;flex-direction:column;height:100vh;height:100svh}
+#scene{flex:1 1 auto;height:auto;min-height:0}
+</style>
+"""
+embed = page.replace('</head>', embed_css + '</head>')
 (here / 'embed.html').write_text(embed, encoding='utf8')
 print('embed.html', len(embed.encode()) // 1024, 'KB')
