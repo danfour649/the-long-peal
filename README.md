@@ -23,12 +23,12 @@ Every carol is traditional or was published before 1900, so tunes and words are 
 
 | Carol | Origin |
 |---|---|
+| Joy to the World | Watts 1719 / Mason after Handel, 1839 |
 | God Rest Ye Merry, Gentlemen | Traditional English, printed 1833 |
 | The First Noël | Traditional, printed 1823 |
 | Deck the Halls | Welsh tune, 16th c.; words 1862 |
 | O Come, All Ye Faithful | John Francis Wade, c. 1743; English words by Frederick Oakeley, 1841 |
 | Angels We Have Heard on High | Traditional French; English trans. 1862 |
-| Joy to the World | Watts 1719 / Mason after Handel, 1839 |
 | Hark! The Herald Angels Sing | Wesley 1739 / Mendelssohn 1840 |
 | Silent Night | Mohr 1816 / Gruber 1818; English words by John Freeman Young, 1859 |
 | We Three Kings | John Henry Hopkins Jr., 1857 |
