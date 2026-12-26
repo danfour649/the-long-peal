@@ -19,3 +19,12 @@ for name in ('choir', 'choir-upright', 'hands', 'handbell'):
     page = page.replace('art/' + asset.name, 'data:image/webp;base64,' + data)
 (here / 'index.html').write_text(page, encoding='utf8')
 print('index.html', len(page.encode()) // 1024, 'KB')
+
+# The pocket player other sites can iframe: same foundry and carols, a
+# scheduler of its own, no choir scene and no fonts to keep it light.
+embed = src('embed.html')
+embed = embed.replace('<!--HANDBELLS-->', src('handbells.js').rstrip())
+embed = embed.replace('<!--SONGS-->', '\n\n'.join(src(f).rstrip() for f in ('carols.js', 'arranger.js')))
+embed = embed.replace('<!--PLAYER-->', src('embed.js').rstrip())
+(here / 'embed.html').write_text(embed, encoding='utf8')
+print('embed.html', len(embed.encode()) // 1024, 'KB')

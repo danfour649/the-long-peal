@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Christmas Handbells — playable embed</title>
+<meta name="description" content="A pocket handbell choir: pick a carol and hear it rung on 37 handbells synthesised live in your browser. Embed it anywhere.">
+<link rel="canonical" href="https://christmasbells.ca/embed.html">
+<meta name="robots" content="index, follow">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+  :root{ --bg:#0d2016; --card:#123524; --line:#2d8f4e; --ink:#eaf6ee; --muted:#a9dfc0; --amber:#e8b23a; }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{ margin:0; background:radial-gradient(120% 140% at 50% 0%, #17452a 0%, var(--bg) 60%); color:var(--ink);
+        font-family:Georgia,'Times New Roman',serif; display:flex; align-items:center; justify-content:center; }
+  .card{ width:100%; max-width:620px; margin:10px; background:color-mix(in srgb, var(--card) 88%, black);
+         border:1px solid var(--line); border-radius:14px; padding:16px 18px 14px; box-shadow:0 10px 34px rgba(0,0,0,.45); }
+  header{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  h1{ font-size:19px; margin:0; font-weight:normal; letter-spacing:.02em; }
+  h1 b{ color:var(--amber); font-weight:normal; }
+  .site{ font-size:12.5px; color:var(--muted); text-decoration:none; white-space:nowrap; }
+  .site:hover{ text-decoration:underline; }
+  .row{ display:flex; gap:8px; margin-top:12px; }
+  select{ flex:1; min-width:0; background:#0a1a10; color:var(--ink); border:1px solid var(--line); border-radius:9px;
+          padding:9px 10px; font:inherit; font-size:15px; }
+  button{ background:var(--amber); color:#231a04; border:0; border-radius:9px; padding:9px 18px; font:inherit;
+          font-size:15px; cursor:pointer; min-width:96px; }
+  button:disabled{ opacity:.55; cursor:wait; }
+  #lyric{ min-height:44px; margin:13px 2px 4px; font-size:17px; font-style:italic; line-height:1.35; color:var(--ink); }
+  #note{ font-size:12.5px; color:var(--muted); min-height:16px; margin:0 2px; }
+  .bar{ height:5px; background:#0a1a10; border-radius:3px; margin-top:9px; overflow:hidden; }
+  #fill{ height:100%; width:100%; background:var(--amber); transform:scaleX(0); transform-origin:left; }
+  footer{ margin-top:10px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  footer a{ color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="card">
+  <header>
+    <h1>The <b>Christmas Handbells</b></h1>
+    <a class="site" href="https://christmasbells.ca/" target="_top">christmasbells.ca</a>
+  </header>
+  <div class="row">
+    <select id="pick" aria-label="Choose a carol"></select>
+    <button id="play" disabled>Casting…</button>
+  </div>
+  <p id="lyric">Thirty-seven handbells, cast in your browser. No recordings — pick a carol and press play.</p>
+  <p id="note"></p>
+  <div class="bar"><div id="fill"></div></div>
+  <footer>
+    <span>Ten public-domain carols · synthesised live</span>
+    <a href="https://christmasbells.ca/" target="_top">Hear the full concert</a>
+  </footer>
+</div>
+
+<script>
+/* ---------- Handbell foundry ----------
+   Each of the 37 bells (C3–C6) is cast once into a buffer, then only ever replayed.
+
+   A handbell is not a small church bell. Its maker tunes two modes: the fundamental,
+   which names the bell, and the next one up, set a twelfth above it (three times the
+   frequency). There is no hum note an octave below and no minor-third tierce, which is
+   why handbells can play major chords sweetly. The rim also pumps air at twice the
+   frequency of each tuned mode, adding a second and a sixth harmonic that fade twice
+   as fast. (Rossing & Sathoff, "Modes of vibration and sound radiation from tuned
+   handbells", J. Acoust. Soc. Am. 68, 1980.) A few faint untuned modes give the
+   bronze edge to the strike and are gone in a fraction of a second.
+
+   Decay times, balance and the hall are voiced for this page. No recordings. */
+const HandbellFoundry = (() => {
+  const RATE = 48000, LOW = 48, HIGH = 84;                 // MIDI C3 .. C6
+
+  function dice(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // A decaying sine, by recurrence. Stops once it is 100 dB down.
+  function addPartial(s, sr, freq, amp, t60, phase) {
+    if (freq < 20 || freq > sr * 0.45 || amp < 1e-5) return;
+    const w = 2 * Math.PI * freq / sr;
+    const decay = Math.pow(10, -3 / (t60 * sr));
+    const c1 = 2 * decay * Math.cos(w), c2 = decay * decay;
+    const stop = Math.min(s.length, Math.max(1, Math.floor(Math.log(1e-5 / amp) / Math.log(decay))));
+    let y1 = amp * Math.sin(phase);
+    let y2 = amp * Math.sin(phase - w) / decay;
+    for (let n = 0; n < stop; n++) {
+      s[n] += y1;
+      const y = c1 * y1 - c2 * y2;
+      y2 = y1; y1 = y;
+    }
+  }
+
+  // How strongly the ear hears a frequency (the standard A curve, as a gain).
+  function ear(f) {
+    const q = f * f;
+    return 1.2589 * 12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2));
+  }
+
+  function castHandbell(midi, sr = RATE) {
+    const f0 = 440 * Math.pow(2, (midi - 69) / 12);
+    const u = (midi - LOW) / (HIGH - LOW);                 // 0 = C3, 1 = C6
+    const rnd = dice(9001 + midi * 97);
+    const ring = 9.5 * Math.pow(0.42, u);                  // seconds for the fundamental to fall 60 dB
+    const len = Math.floor(sr * (5.6 - 2.0 * u));
+    const s = new Float64Array(len);
+    // No casting is perfectly round, so each tuned mode is a pair a fraction of a
+    // hertz apart. That slow beat is the warmth in a sustained bell.
+    const warble = 0.28 + 0.35 * u + 0.2 * rnd(), shimmer = 0.7 + 0.6 * rnd();
+    const twelfth = 0.50 - 0.27 * u, octave = 0.34 - 0.16 * u;
+    // frequency, loudness, seconds to fall 60 dB
+    const partials = [
+      [f0, 1.00, ring],                                    // fundamental, the named pitch
+      [f0 + warble, 0.13, ring * 0.92],
+      [f0 * 2, octave, ring * 0.5],                        // radiated at twice the fundamental
+      [f0 * 3, twelfth, ring * 0.46],                      // the tuned twelfth
+      [f0 * 3 + shimmer, twelfth * 0.22, ring * 0.42],
+      [f0 * 6, 0.055 - 0.02 * u, ring * 0.2],              // radiated at twice the twelfth
+      [f0 * 5.43, 0.030, 0.42 - 0.2 * u],                  // untuned modes: the strike only
+      [f0 * 7.61, 0.022, 0.26 - 0.12 * u],
+      [f0 * 9.87, 0.014, 0.16 - 0.07 * u]
+    ];
+    let loud = 0;
+    for (const [f, amp, t60] of partials) {
+      addPartial(s, sr, f, amp, t60, rnd() * Math.PI * 2);
+      if (t60 > 0.5) loud += (amp * ear(f)) ** 2;
+    }
+    // The clapper's leather pad: a few milliseconds of soft, band-limited knock.
+    const lo = Math.exp(-2 * Math.PI * (700 + 1500 * u) / sr);
+    const hi = Math.exp(-2 * Math.PI * (2600 + 2600 * u) / sr);
+    let a = 0, b = 0;
+    const knock = Math.floor(sr * 0.03), tau = sr * (0.0050 - 0.0020 * u);
+    for (let n = 0; n < knock; n++) {
+      const x = (rnd() * 2 - 1) * Math.exp(-n / tau);
+      a = a * hi + x * (1 - hi);
+      b = b * lo + a * (1 - lo);
+      s[n] += (a - b) * 0.42;
+    }
+    // Soft shoulders: a 2 ms rise, and the last stretch faded so no ring stops short.
+    const rise = Math.floor(sr * (0.0026 - 0.0010 * u)), fade = Math.floor(len * 0.4);
+    for (let n = 0; n < rise; n++) s[n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / rise);
+    for (let n = 0; n < fade; n++) s[len - 1 - n] *= 0.5 - 0.5 * Math.cos(Math.PI * n / fade);
+    // Lean toward equal loudness across the choir, so basses carry and trebles
+    // do not shout, but never past the headroom.
+    let peak = 1e-9;
+    for (let n = 0; n < len; n++) peak = Math.max(peak, Math.abs(s[n]));
+    const g = Math.min(0.78 / peak, 0.40 * Math.pow(0.8 / Math.sqrt(loud), 0.6));
+    const out = new Float32Array(len);
+    for (let n = 0; n < len; n++) out[n] = s[n] * g;
+    return out;
+  }
+
+  /* A stone parish church, two decorrelated channels: a short gap, a handful of early
+     reflections, then a tail whose highs die first. Each channel has unit energy. */
+  function placeHall(sr = RATE) {
+    const seconds = 2.4, n = Math.floor(sr * seconds), gap = 0.016, out = [];
+    // band edges in Hz and seconds to fall 60 dB
+    const bands = [[320, 2.5], [1100, 2.6], [2800, 2.1], [5600, 1.45], [9000, 0.8]];
+    const early = [[0.019, 0.60], [0.026, 0.48], [0.034, 0.42], [0.043, 0.36], [0.057, 0.30], [0.071, 0.24]];
+    for (let c = 0; c < 2; c++) {
+      const rnd = dice(1730 + c * 19), h = new Float32Array(n);
+      const k = bands.map(([f]) => 1 - Math.exp(-2 * Math.PI * f / sr));
+      const fall = bands.map(([, t]) => Math.pow(10, -3 / (t * sr)));
+      const lp = bands.map(() => 0), env = bands.map(() => 1);
+      const from = Math.floor(gap * sr);
+      let dc = 0;
+      for (let i = from; i < n; i++) {
+        const x = rnd() * 2 - 1;
+        let below = 0, y = 0;
+        for (let j = 0; j < bands.length; j++) {
+          lp[j] += k[j] * (x - lp[j]);
+          y += (lp[j] - below) * env[j];                   // the slice between two edges
+          below = lp[j];
+          env[j] *= fall[j];
+        }
+        dc += 0.012 * (y - dc);                            // nothing below about 90 Hz
+        h[i] = (y - dc) * (1 - Math.exp(-(i - from) / (0.022 * sr)));
+      }
+      for (const [at, g] of early) {
+        const i = Math.floor(sr * at * (1 + (c ? 0.06 : -0.04) + (rnd() - 0.5) * 0.05));
+        const sign = rnd() < 0.5 ? -1 : 1;
+        for (let j = 0; j < 40; j++) h[i + j] += sign * g * 0.5 * Math.sin(Math.PI * (j + 0.5) / 40) * (0.75 + 0.5 * rnd());
+      }
+      const tail = Math.floor(sr * 0.25);
+      for (let i = 0; i < tail; i++) h[n - 1 - i] *= i / tail;
+      let e = 0;
+      for (let i = 0; i < n; i++) e += h[i] * h[i];
+      const norm = 1 / Math.sqrt(e);
+      for (let i = 0; i < n; i++) h[i] *= norm;
+      out.push(h);
+    }
+    return out;
+  }
+
+  return { RATE, LOW, HIGH, castHandbell, placeHall };
+})();
+</script>
+<script>
+"use strict";
+/* ================= The music =================
+   Each carol is written the way a hymn book prints it: strains of tune and harmony,
+   then a running order that says which words go to which strain and how the choir
+   rings them.
+
+   Tune:    note, then ":beats" (one beat if left out). "r" is a rest, "|" a barline.
+   Harmony: chord, then ":beats", with "/X" for the bell in the bass.
+   A "^" after a length is a fermata. check/score_check.mjs counts every bar and
+   compares each tune with an independent printing of it.
+
+   Order:   [strain, words, manner, loudness]. The manners are in src/arranger.js.
+   All tunes traditional or pre-1900. The harmonies and settings are our own. */
+const SONGS = [
+{ title:"Joy to the World", year:"Words 1719 · tune 1839", by:"Words: Isaac Watts · Tune: Lowell Mason, after Handel",
+  pd:"Words from 1719, tune from 1839 — both long in the public domain.",
+  tempo:86, meter:2, pickup:0,
+  strains:{
+    rounds:{ tune:"A5:.25 G#5:.25 F#5:.25 E5:.25 D5:.25 C#5:.25 B4:.25 A4:.25 | A5:.25 G#5:.25 F#5:.25 E5:.25 D5:.25 C#5:.25 B4:.25 A4:.25 |",
+             harmony:"A:2 | A:2 |" },
+    a:{ tune:"A5 G#5:.75 F#5:.25 | E5:1.5 D5:.5 | C#5 B4 | A4:1.5",
+        harmony:"A E | A:1.5 D:.5 | A/E E7 | A:1.5" },
+    b:{ tune:"E5:.5 | F#5:1.5 F#5:.5 | G#5:1.5 G#5:.5 | A5:1.5",
+        harmony:"A/C#:.5 | D:2 | E:2 | A:1.5" },
+    c:{ tune:"A5:.5 | A5:.5 G#5:.5 F#5:.5 E5:.5 | E5:.75 D5:.25 C#5:.5 A5:.5 | A5:.5 G#5:.5 F#5:.5 E5:.5 | E5:.75 D5:.25 C#5:.5",
+        harmony:"A:.5 | A D/A | A:2 | A D/A | A:1.5" },
+    d:{ tune:"C#5:.5 | C#5:.5 C#5:.5 C#5:.5 C#5:.25 D5:.25 | E5:1.5 D5:.25 C#5:.25 | B4:.5 B4:.5 B4:.5 B4:.25 C#5:.25 | D5:1.5 C#5:.25 B4:.25 |",
+        harmony:"A:.5 | A:2 | A/C#:2 | E:2 | E7:2 |" },
+    e:{ tune:"A4:.5 A5 F#5:.5 | E5:.75 D5:.25 C#5:.5 D5:.5 | C#5 B4 | A4:2 |",
+        harmony:"A A:.5 D:.5 | A:1.5 D/F#:.5 | A/E E7 | A:2 |" },
+    last:{ tune:"A5:2 |", harmony:"A:2 |" }
+  },
+  order:[
+    ["rounds", "", "peal", .62],
+    ["a", "Joy to the world! The Lord is come", "chorale", .92],
+    ["b", "Let earth receive her King", "chorale", .9],
+    ["c", "Let every heart prepare Him room", "duet", .68],
+    ["d", "And heaven and nature sing, and heaven and nature sing", "march", .76],
+    ["e", "And heaven, and heaven and nature sing", "chorale", .9],
+    ["a", "He rules the world with truth and grace", "chorale", .84],
+    ["b", "And makes the nations prove", "chorale", .88],
+    ["c", "The glories of His righteousness", "duet", .72],
+    ["d", "And wonders of His love, and wonders of His love", "march", .82],
+    ["e", "And wonders, wonders of His love", "tutti", 1],
+    ["rounds", "Joy to the world!", "peal", .8],
+    ["last", "Joy to the world!", "tutti", .95]
+  ]},
+{ title:"God Rest Ye Merry, Gentlemen", year:"Traditional · printed 1833", by:"Traditional English carol",
+  pd:"Traditional — no author to license.",
+  tempo:138, meter:4, pickup:0,
+  strains:{
+    intro:{ tune:"A4:2 E5:2 | E5 D5 C5 B4 | A4:3",
+            harmony:"Am:4 | Am/C Dm Am/E E7 | Am:3" },
+    a:{ tune:"A4 | A4 E5 E5 D5 | C5 B4 A4 G4 | A4 B4 C5 D5 | E5:3",
+        harmony:"Am | Am:2 Am/C G/B | Am G F C/E | F G Am Dm/F | E:3" },
+    b:{ tune:"A4 | A4 E5 E5 D5 | C5 B4 A4 G4 | A4 B4 C5 D5 | E5:3",
+        harmony:"Am | Am:2 C G/B | Am Em/G F C/E | Dm E/G# Am Dm/F | E:3" },
+    c:{ tune:"E5 | F5 D5 E5 F5 | G5 A5 E5 D5 | C5 A4 B4 C5 | D5:2",
+        harmony:"Am | Dm:2 Am/C Dm | C/E F C/G G | C F G Am | G/B:2" },
+    d:{ tune:"C5 D5 | E5:2 F5 E5 | E5 D5 C5 B4 | A4:2 C5:.5 B4:.5 A4 | D5:2",
+        harmony:"C G/B | C:2 G7/B C | Am Dm/F Am/E E7 | Am:2 C F | G:2" },
+    e:{ tune:"C5 D5 | E5 F5 G5 A5 | E5 D5 C5 B4 | A4:3",
+        harmony:"C G/B | C G7/B C/G F | Am/C Dm Am/E E7 | Am:3" }
+  },
+  order:[
+    ["intro", "", "duet", .55],
+    ["a", "God rest ye merry, gentlemen, let nothing you dismay", "toll", .72],
+    ["b", "Remember Christ our Saviour was born on Christmas Day", "chorale", .72],
+    ["c", "To save us all from Satan's power when we were gone astray", "chorale", .82],
+    ["d", "O tidings of comfort and joy, comfort and joy", "chorale", .92],
+    ["e", "O tidings of comfort and joy", "chorale", .8],
+    ["a", "From God our heavenly Father a blessed angel came", "duet", .62],
+    ["b", "And unto certain shepherds brought tidings of the same", "chorale", .74],
+    ["c", "How that in Bethlehem was born the Son of God by name", "chorale", .86],
+    ["d", "O tidings of comfort and joy, comfort and joy", "tutti", 1],
+    ["e", "O tidings of comfort and joy", "tutti", .96]
+  ]},
+{ title:"The First Noël", year:"Traditional · printed 1823", by:"Traditional English / French carol",
+  pd:"Traditional — centuries old before it was ever printed.",
+  tempo:102, meter:3, pickup:0,
+  strains:{
+    intro:{ tune:"r:3 | r:3 | r:2", harmony:"G:3 | C/G:3 | G:2" },
+    a:{ tune:"B4:.5 A4:.5 | G4:1.5 A4:.5 B4:.5 C5:.5 | D5:2 E5:.5 F#5:.5 | G5 F#5 E5 | D5:2",
+        harmony:"G | G:2 Em | Bm:2 C | Em Bm C | G:2" },
+    b:{ tune:"E5:.5 F#5:.5 | G5 F#5 E5 | D5 E5 F#5 | G5 D5 C5 | B4:2",
+        harmony:"C | G/B Bm C | G/B C D | Em G/D D7 | G:2" },
+    c:{ tune:"B4:.5 A4:.5 | G4:1.5 A4:.5 B4:.5 C5:.5 | D5:2 G5:.5 F#5:.5 | E5:2 E5 | D5:3 |",
+        harmony:"G | G:2 Em | Bm:2 Em | C:2 Am/C | G/B:2 D/F# |" },
+    d:{ tune:"G5 F#5 E5 | D5 E5 F#5 | G5 D5 C5 | B4:2",
+        harmony:"Em Bm/D C | G/B C D | Em G/D D7 | G:2" }
+  },
+  order:[
+    ["intro", "", "flow", .55],
+    ["a", "The first Noël the angel did say", "flow", .66],
+    ["b", "Was to certain poor shepherds in fields as they lay", "flow", .7],
+    ["a", "In fields where they lay keeping their sheep", "flow", .74],
+    ["b", "On a cold winter's night that was so deep", "flow", .7],
+    ["c", "Noël, Noël, Noël, Noël", "chorale", .86],
+    ["d", "Born is the King of Israel", "chorale", .84],
+    ["c", "Noël, Noël, Noël, Noël", "tutti", .98],
+    ["d", "Born is the King of Israel", "tutti", .92]
+  ]},
+{ title:"Deck the Halls", year:"Welsh tune, 16th century · words 1862", by:"Tune: Welsh traditional · Words: Thomas Oliphant",
+  pd:"A 16th-century Welsh tune; the English words are from 1862.",
+  tempo:158, meter:4, pickup:0,
+  strains:{
+    rounds:{ tune:"Bb5:.5 A5:.5 G5:.5 F5:.5 Eb5:.5 D5:.5 C5:.5 Bb4:.5 | Bb5:.5 A5:.5 G5:.5 F5:.5 Eb5:.5 D5:.5 C5:.5 Bb4:.5 |",
+             harmony:"Bb:4 | Bb:4 |" },
+    a:{ tune:"F5:1.5 Eb5:.5 D5 C5 | Bb4 C5 D5 Bb4 | C5:.5 D5:.5 Eb5:.5 C5:.5 D5:1.5 C5:.5 | Bb4 A4 Bb4:2 |",
+        harmony:"Bb:2 Bb/D F | Gm F/A Bb Gm | F7/A:2 Bb:2 | Bb/F F7 Bb:2 |" },
+    b:{ tune:"F5:1.5 Eb5:.5 D5 C5 | Bb4 C5 D5 Bb4 | C5:.5 D5:.5 Eb5:.5 C5:.5 D5:1.5 C5:.5 | Bb4 A4 Bb4:2 |",
+        harmony:"Bb:2 Bb/D F | Gm F/A Bb Bb/D | F7:2 Bb/D:2 | Eb F7 Bb:2 |" },
+    c:{ tune:"C5:1.5 D5:.5 Eb5 C5 | D5:1.5 Eb5:.5 F5 C5 | D5:.5 E5:.5 F5 G5:.5 A5:.5 Bb5 | A5 G5 F5:2 |",
+        harmony:"F7:2 F7/A:2 | Bb:3 F/A | Dm:2 Gm/Bb:2 | F/C C7 F:2 |" },
+    d:{ tune:"F5:1.5 Eb5:.5 D5 C5 | Bb4 C5 D5 Bb4 | G5:.5 G5:.5 G5:.5 G5:.5 F5:1.5 Eb5:.5 | D5 C5 Bb4:2 |",
+        harmony:"Bb:2 Bb/D F | Gm F/A Bb Bb7/D | Eb:2 Bb/D:2 | Bb/F F7 Bb:2 |" },
+    last:{ tune:"Bb5:4 |", harmony:"Bb:4 |" }
+  },
+  order:[
+    ["rounds", "", "peal", .6],
+    ["a", "Deck the halls with boughs of holly — fa la la la la, la la la la", "march", .78],
+    ["b", "'Tis the season to be jolly — fa la la la la, la la la la", "march", .74],
+    ["c", "Don we now our gay apparel — fa la la, la la la, la la la", "chorale", .84],
+    ["d", "Troll the ancient Yuletide carol — fa la la la la, la la la la", "march", .88],
+    ["a", "Fast away the old year passes — fa la la la la, la la la la", "duet", .62],
+    ["b", "Hail the new, ye lads and lasses — fa la la la la, la la la la", "march", .74],
+    ["c", "Sing we joyous, all together — fa la la, la la la, la la la", "chorale", .9],
+    ["d", "Heedless of the wind and weather — fa la la la la, la la la la", "tutti", 1],
+    ["rounds", "Fa la la la la, la la la la!", "peal", .8],
+    ["last", "Fa la la la la, la la la la!", "tutti", .9]
+  ]},
+{ title:"O Come, All Ye Faithful", year:"c. 1743 · English words 1841", by:"John Francis Wade · English words: Frederick Oakeley",
+  pd:"Latin words and tune from about 1743; the English words are from 1841.",
+  tempo:108, meter:4, pickup:0,
+  strains:{
+    intro:{ tune:"G5 F#5 E5 D5 | C#5:2 D5 G5 | F#5:2 E5:1.5 D5:.5 | D5:3",
+            harmony:"Em D A/C# Bm | A7:2 D/F# G | D/A:2 A7:2 | D:3" },
+    a:{ tune:"D5 | D5:2 A4 D5 | E5:2 A4:2 | F#5 E5 F#5 G5 | F#5:2 E5:2 |",
+        harmony:"D | D:2 D/F# G/B | A:2 A/C#:2 | D A/C# D G/B | D/A:2 A:2 |" },
+    b:{ tune:"D5:2 C#5 B4 | C#5 D5 E5 F#5 | C#5:2 B4:1.5 A4:.5 | A4:4 |",
+        harmony:"Bm:2 F#m/A G | F#m Bm A D | A/E:2 E7:2 | A:4 |" },
+    c:{ tune:"A5:2 G5 F#5 | G5:2 F#5:2 | E5 F#5 D5 E5 | C#5:1.5 B4:.5 A4",
+        harmony:"D:2 A7/C# D | A7/C#:2 D:2 | A D Bm E7 | A:3" },
+    d:{ tune:"D5 | D5 C#5 D5 E5 | D5:2 A4", harmony:"D | D A Bm A7/C# | D:3" },
+    e:{ tune:"F#5 | F#5 E5 F#5 G5 | F#5:2 E5", harmony:"D | D A/C# D G/B | D/A:2 A" },
+    f:{ tune:"F#5 | G5 F#5 E5 D5 | C#5:2 D5 G5 | F#5:2 E5:1.5 D5:.5 | D5:3",
+        harmony:"D/F# | Em D A/C# Bm | A7:2 D/F# G | D/A:2 A7:2 | D:3" }
+  },
+  order:[
+    ["intro", "", "duet", .56],
+    ["a", "O come, all ye faithful, joyful and triumphant", "chorale", .78],
+    ["b", "O come ye, O come ye to Bethlehem", "chorale", .8],
+    ["c", "Come and behold Him, born the King of angels", "chorale", .88],
+    ["d", "O come, let us adore Him", "duet", .6],
+    ["e", "O come, let us adore Him", "chorale", .76],
+    ["f", "O come, let us adore Him — Christ the Lord", "chorale", .92],
+    ["d", "O come, let us adore Him", "chorale", .78],
+    ["e", "O come, let us adore Him", "tutti", .92],
+    ["f", "O come, let us adore Him — Christ the Lord", "tutti", 1]
+  ]},
+{ title:"Angels We Have Heard on High", year:"Traditional French · trans. 1862", by:"Traditional French carol (Gloria)",
+  pd:"A traditional French carol; the English translation is from 1862.",
+  tempo:122, meter:4, pickup:0,
+  strains:{
+    intro:{ tune:"G5:2 A5:.5 G5:.5 F5:.5 E5:.5 | F5:2 G5:.5 F5:.5 E5:.5 D5:.5 | E5:2 D5:2 | C5:4 |",
+            harmony:"C:2 Am:2 | Dm:2 G:2 | C/G:2 G7:2 | C:4 |" },
+    a:{ tune:"E5 E5 E5 G5 | G5:1.5 F5:.5 E5:2 | E5 D5 E5 G5 | E5:1.5 D5:.5 C5:2 |",
+        harmony:"C:2 Am C/G | G7/B:2 C:2 | Am G/B C Em | C/G G7 C:2 |" },
+    b:{ tune:"E5 E5 E5 G5 | G5:1.5 F5:.5 E5:2 | E5 D5 E5 G5 | E5:1.5 D5:.5 C5:2 |",
+        harmony:"C:2 C/E Em | G7/B:2 Am:2 | C/E Dm/F C/G Em | C/G G7 C:2 |" },
+    gloria:{ tune:"G5:2 A5:.5 G5:.5 F5:.5 E5:.5 | F5:2 G5:.5 F5:.5 E5:.5 D5:.5 | E5:2 F5:.5 E5:.5 D5:.5 C5:.5 | D5:1.5 G4:.5 G4:2 |",
+             harmony:"C:2 Am:2 | Dm:2 G:2 | C:2 F:2 | G/B:2 C:2 |" },
+    deo:{ tune:"C5 D5 E5 F5 | E5:2 D5:2 |", harmony:"C/E G C F | C/G:2 G:2 |" },
+    amen:{ tune:"C5 D5 E5 F5 | E5:2 D5:2 | C5:4 |", harmony:"C/E G/B C Dm/F | C/G:2 G7:2 | C:4 |" }
+  },
+  order:[
+    ["intro", "", "duet", .55],
+    ["a", "Angels we have heard on high, sweetly singing o'er the plains", "flow", .7],
+    ["b", "And the mountains in reply, echoing their joyous strains", "chorale", .76],
+    ["gloria", "Gloria —", "chorale", .84],
+    ["deo", "in excelsis Deo!", "chorale", .84],
+    ["gloria", "Gloria —", "tutti", .96],
+    ["amen", "in excelsis Deo!", "tutti", 1]
+  ]},
+{ title:"Hark! The Herald Angels Sing", year:"Words 1739 · tune 1840", by:"Words: Charles Wesley · Tune: Felix Mendelssohn",
+  pd:"Wesley's words are from 1739; Mendelssohn's tune from 1840.",
+  tempo:114, meter:4, pickup:0,
+  strains:{
+    intro:{ tune:"G5:1.5 G5:.5 G5 F5 | Eb5 D5 Eb5:2 | C5 D5:.5 Eb5:.5 F5:1.5 Bb4:.5 | Bb4 C5 Bb4:2 |",
+            harmony:"Eb:3 Bb/D | Cm G/B Cm:2 | F7/A:2 Bb Bb/D | Bb/F F7 Bb:2 |" },
+    a:{ tune:"F4 Bb4 Bb4:1.5 A4:.5 | Bb4 D5 D5 C5 | F5 F5 F5:1.5 Eb5:.5 | D5 C5 D5:2 |",
+        harmony:"Bb Bb:2 F | Bb/D Bb Bb/F F | Bb/D Bb F7/A:2 | Bb F Bb:2 |" },
+    b:{ tune:"F4 Bb4 Bb4:1.5 A4:.5 | Bb4 D5 D5 C5 | F5 C5 C5:1.5 A4:.5 | A4 G4 F4:2 |",
+        harmony:"Bb Bb:2 F | Gm Bb/D Bb/F F | Bb/D C7/E F F/A | Dm C7/E F:2 |" },
+    c:{ tune:"F5 F5 F5 Bb4 | Eb5 D5 D5 C5 | F5 F5 F5 Bb4 | Eb5 D5 D5 C5 |",
+        harmony:"Bb:2 Bb/D:2 | F7/A Bb Bb/F F | Dm:2 Bb:2 | Cm Bb/D Bb/F F |" },
+    d:{ tune:"G5 G5 G5 F5 | Eb5 D5 Eb5:2 | C5 D5:.5 Eb5:.5 F5:1.5 Bb4:.5 | Bb4 C5 D5:2 |",
+        harmony:"Eb:3 Bb/D | Cm G/B Cm:2 | F7/A:2 Bb Bb/D | Eb/G F7/A Bb:2 |" },
+    e:{ tune:"G5:1.5 G5:.5 G5 F5 | Eb5 D5 Eb5:2 | C5 D5:.5 Eb5:.5 F5:1.5 Bb4:.5 | Bb4 C5 Bb4:2 |",
+        harmony:"Eb:3 Bb/D | Cm G/B Cm:2 | F7/A:2 Bb Bb/D | Bb/F F7 Bb:2 |" }
+  },
+  order:[
+    ["intro", "", "duet", .6],
+    ["a", "Hark! The herald angels sing: Glory to the newborn King", "chorale", .8],
+    ["b", "Peace on earth and mercy mild, God and sinners reconciled", "chorale", .74],
+    ["c", "Joyful, all ye nations, rise, join the triumph of the skies", "march", .86],
+    ["d", "With the angelic host proclaim: Christ is born in Bethlehem", "chorale", .92],
+    ["e", "Hark! The herald angels sing: Glory to the newborn King", "tutti", 1]
+  ]},
+{ title:"Silent Night", year:"1818 · English words 1859", by:"Words: Joseph Mohr, in English by John Freeman Young · Music: Franz Gruber",
+  pd:"First performed on Christmas Eve 1818 in Oberndorf, Austria.",
+  tempo:138, meter:6, pickup:0, trim:1.35,
+  strains:{
+    intro:{ tune:"r:6 | r:6 |", harmony:"F:6 | F:6 |" },
+    a:{ tune:"C5:1.5 D5:.5 C5 A4:3 | C5:1.5 D5:.5 C5 A4:3 |", harmony:"F:6 | F:6 |" },
+    b:{ tune:"G5:2 G5 E5:3 | F5:2 F5 C5:3 |", harmony:"C/E:3 C7:3 | F:6 |" },
+    c:{ tune:"D5:2 D5 F5:1.5 E5:.5 D5 | C5:1.5 D5:.5 C5 A4:3 |", harmony:"Bb:6 | F:6 |" },
+    d:{ tune:"D5:2 D5 F5:1.5 E5:.5 D5 | C5:1.5 D5:.5 C5 A4:3 |", harmony:"Bb:3 Bb/D:3 | F:3 F/A:3 |" },
+    e:{ tune:"G5:2 G5 Bb5:1.5 G5:.5 E5 | F5:3 A5:3 |", harmony:"C7/E:3 C7:3 | F:3 Dm:3 |" },
+    f:{ tune:"F5 C5 A4 C5:1.5 Bb4:.5 G4 | F4:6 |", harmony:"F/C:3 C7:3 | F:6 |" }
+  },
+  order:[
+    ["intro", "", "flow", .42],
+    ["a", "Silent night, holy night", "flow", .52],
+    ["b", "All is calm, all is bright", "flow", .56],
+    ["c", "Round yon Virgin, Mother and Child", "flow", .56],
+    ["d", "Holy Infant, so tender and mild", "flow", .54],
+    ["e", "Sleep in heavenly peace", "flow", .64],
+    ["f", "Sleep in heavenly peace", "flow", .5],
+    ["a", "Silent night, holy night", "chorale", .5],
+    ["b", "Shepherds quake at the sight", "chorale", .58],
+    ["c", "Glories stream from heaven afar", "flow", .64],
+    ["d", "Heavenly hosts sing Alleluia", "flow", .66],
+    ["e", "Christ the Saviour is born", "flow", .74],
+    ["f", "Christ the Saviour is born", "flow", .5]
+  ]},
+{ title:"We Three Kings", year:"1857", by:"John Henry Hopkins Jr.",
+  pd:"Words and music both from 1857.",
+  tempo:176, meter:3, pickup:0,
+  strains:{
+    intro:{ tune:"r:3 | r:3 | r:3 | r:3 |", harmony:"Am:3 | Am:3 | Am:3 | E7:3 |" },
+    a:{ tune:"E5:2 D5 | C5:2 A4 | B4 C5 B4 | A4:3 | E5:2 D5 | C5:2 A4 | B4 C5 B4 | A4:3 |",
+        harmony:"Am:3 | Am/C:3 | E7:3 | Am:3 | Am:3 | F/A:3 | E7:3 | Am:3 |" },
+    b:{ tune:"C5:2 C5 | D5:2 D5 | E5:2 E5 | G5 F5 E5 | D5 E5 D5 | C5:2 B4 | A4:3 |",
+        harmony:"Am:3 | G:3 | C:3 | C/E:3 | Dm/F:3 | Am/E:2 E7 | Am:3 |" },
+    o:{ tune:"B4:2^ D5^ |", harmony:"G7:3 |" },
+    c:{ tune:"C5:2 C5 | C5:2 G4 | C5:2 A4 | C5:3 | C5:2 C5 | C5:2 G4 | C5:2 A4 | C5:3 |",
+        harmony:"C:3 | C:3 | F:3 | C:3 | Am:3 | C/E:3 | F:3 | C:3 |" },
+    d:{ tune:"C5:2 C5 | D5:2 E5 | F5:2 E5 | D5:2 E5 | C5:2 C5 | C5:2 G4 | C5:2 A4 | C5:3 |",
+        harmony:"Am:3 | G:2 C | F/A:2 C/G | G/B:2 C | C:3 | C/E:3 | F:3 | C:3 |" }
+  },
+  order:[
+    ["intro", "", "waltz", .5],
+    ["a", "We three kings of Orient are, bearing gifts we traverse afar", "waltz", .7],
+    ["b", "Field and fountain, moor and mountain, following yonder star", "waltz", .76],
+    ["o", "O —", "chorale", .7],
+    ["c", "Star of wonder, star of night, star with royal beauty bright", "flow", .74],
+    ["d", "Westward leading, still proceeding, guide us to thy perfect light", "waltz", .84],
+    ["a", "Born a King on Bethlehem's plain, gold I bring to crown Him again", "waltz", .74],
+    ["b", "King for ever, ceasing never, over us all to reign", "waltz", .8],
+    ["o", "O —", "chorale", .8],
+    ["c", "Star of wonder, star of night, star with royal beauty bright", "tutti", .92],
+    ["d", "Westward leading, still proceeding, guide us to thy perfect light", "tutti", .94]
+  ]},
+{ title:"Jingle Bells", year:"1857", by:"James Lord Pierpont",
+  pd:"Published in Boston in 1857 as 'The One Horse Open Sleigh'.",
+  tempo:204, meter:4, pickup:0,
+  strains:{
+    intro:{ tune:"G5 C6 G5 E5 | G5 C6 G5:2 | G5 C6 G5 E5 | D5 E5 C5:2 |",
+            harmony:"C:4 | C:4 | C:4 | G7:2 C:2 |" },
+    a:{ tune:"G4 E5 D5 C5 | G4:3 G4:.5 G4:.5 | G4 E5 D5 C5 | A4:4 |", harmony:"C:4 | C:4 | C:4 | F:4 |" },
+    b:{ tune:"A4 F5 E5 D5 | B4:4 | A5 G5 F5 D5 | E5:4 |", harmony:"Dm:4 | G:4 | G7:4 | C:4 |" },
+    c:{ tune:"G4 E5 D5 C5 | G4:4 | G4 E5 D5 C5 | A4:3 A4 |", harmony:"C:4 | C:4 | C:4 | F:4 |" },
+    d:{ tune:"A4 F5 E5 D5 | G5 G5 G5 G5 | A5 G5 F5 D5 | C5:4 |", harmony:"Dm:4 | C/E:2 C/G:2 | G7:4 | C:4 |" },
+    e:{ tune:"E5 E5 E5:2 | E5 E5 E5:2 | E5 G5 C5:1.5 D5:.5 | E5:4 |", harmony:"C:4 | C:4 | C:4 | C7:4 |" },
+    f:{ tune:"F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | E5 D5 D5 E5 | D5:2 G5:2 |", harmony:"F:4 | C:4 | D7:4 | G:2 G7:2 |" },
+    g:{ tune:"F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | G5 G5 F5 D5 | C5:4 |", harmony:"F:4 | C:4 | G7:4 | C:4 |" },
+    last:{ tune:"C6:.5 B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5:.5 C5:.5 | C6:4 |", harmony:"C:4 | C:4 |" }
+  },
+  order:[
+    ["intro", "", "peal", .66],
+    ["a", "Dashing through the snow in a one-horse open sleigh", "march", .74],
+    ["b", "O'er the fields we go, laughing all the way", "march", .78],
+    ["c", "Bells on bobtail ring, making spirits bright", "march", .78],
+    ["d", "What fun it is to ride and sing a sleighing song tonight!", "march", .86],
+    ["e", "Jingle bells, jingle bells, jingle all the way", "march", .88],
+    ["f", "Oh, what fun it is to ride in a one-horse open sleigh — hey!", "march", .86],
+    ["e", "Jingle bells, jingle bells, jingle all the way", "march", .8],
+    ["g", "Oh, what fun it is to ride in a one-horse open sleigh", "march", .86],
+    ["e", "Jingle bells, jingle bells, jingle all the way", "tutti", .96],
+    ["f", "Oh, what fun it is to ride in a one-horse open sleigh — hey!", "tutti", .94],
+    ["e", "Jingle bells, jingle bells, jingle all the way", "duet", .7],
+    ["g", "Oh, what fun it is to ride in a one-horse open sleigh", "tutti", 1],
+    ["last", "Merry Christmas!", "tutti", 1]
+  ]}
+];
+
+/* ================= The arranger =================
+   Turns a carol from src/carols.js into strikes for the choir. No audio, no page:
+   check/score_check.mjs runs this same file in Node.
+
+   1. read     tune and harmony into beats, refusing any bar that does not add up
+   2. voice    each chord for bass and two inner bells, choosing the smoothest path
+               through the whole carol (no parallel fifths, no missing thirds)
+   3. ring     each strain in its manner:
+                 toll     tune over a slow open fifth
+                 duet     tune with one inner bell beneath it
+                 chorale  four parts moving together, like a hymn
+                 flow     bass bell, then the chord broken into a running figure
+                 waltz    bass on one, chord on two and three
+                 march    bass and chord alternating
+                 peal     tune left to ring over a held chord, as in rounds
+                 tutti    chorale, tune doubled at the octave, echoes on long notes
+   4. damp     each bell when the harmony or a neighbouring note would smear it
+   5. time     beats to seconds, with a breath between lines, fermatas and a
+               broadening at the end */
+const Arranger = (() => {
+  const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const TONES = { "": [0, 4, 7], m: [0, 3, 7], "7": [0, 4, 7, 10], m7: [0, 3, 7, 10] };
+  const LOW = 48, HIGH = 84, TINY = 1e-6;
+
+  const pitchClass = s => (LETTER[s[0]] + (s[1] === "#" ? 1 : s[1] === "b" ? 11 : 0)) % 12;
+  const midi = s => {
+    const m = /^([A-G][#b]?)(\d)$/.exec(s);
+    if (!m) throw new Error("not a note: " + s);
+    return (+m[2] + 1) * 12 + LETTER[m[1][0]] + (m[1][1] === "#" ? 1 : m[1][1] === "b" ? -1 : 0);
+  };
+  const name = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+  const wobble = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+
+  function chord(sym) {
+    const m = /^([A-G][#b]?)(m7|m|7)?(?:\/([A-G][#b]?))?$/.exec(sym);
+    if (!m) throw new Error("not a chord: " + sym);
+    const root = pitchClass(m[1]), pcs = TONES[m[2] || ""].map(t => (root + t) % 12);
+    const bass = m[3] ? pitchClass(m[3]) : root;
+    return { sym, root, third: pcs[1], fifth: pcs[2], seventh: pcs[3], bass, pcs: pcs.includes(bass) ? pcs : [...pcs, bass] };
+  }
+
+  /* ---------- 1. read ---------- */
+  function read(text, start, meter, make) {
+    const out = [];
+    let at = start;
+    for (const word of text.trim().split(/\s+/)) {
+      if (word === "|") {
+        const over = at / meter - Math.round(at / meter);
+        if (Math.abs(over) > TINY) throw new Error(`bar line at beat ${at} in "${text}"`);
+        continue;
+      }
+      const m = /^([^:^]+)(?::([\d.]+))?(\^)?$/.exec(word);
+      if (!m) throw new Error("cannot read " + word);
+      const len = m[2] ? +m[2] : 1;
+      if (m[1] !== "r") out.push({ at, len, end: at + len, hold: !!m[3], ...make(m[1]) });
+      at += len;
+    }
+    return { out, end: at };
+  }
+
+  function readSong(song) {
+    const lines = [], tune = [], chords = [], bends = [];
+    const start = song.pickup ? song.meter - song.pickup : 0;
+    let at = start;
+    song.order.forEach(([key, words, manner, loud], index) => {
+      const strain = song.strains[key];
+      const t = read(strain.tune, at, song.meter, s => ({ midi: midi(s), line: index }));
+      const h = read(strain.harmony, at, song.meter, s => ({ ...chord(s), line: index }));
+      if (Math.abs(t.end - h.end) > TINY) throw new Error(`${song.title}, strain ${key}: tune ${t.end - at} beats, harmony ${h.end - at}`);
+      lines.push({ at, end: t.end, words, manner, loud, key });
+      tune.push(...t.out);
+      chords.push(...h.out);
+      for (const n of t.out) if (n.hold) bends.push({ from: n.at, to: n.end, a: 0.7, b: 0.7 });
+      at = t.end;
+    });
+    return { start, end: at, lines, tune, chords, bends };
+  }
+
+  /* ---------- 2. voice ---------- */
+  function voice(score) {
+    const { chords, tune } = score;
+    const choices = chords.map(c => {
+      const over = tune.filter(n => n.at < c.end - TINY && n.end > c.at + TINY);
+      const top = over.length ? over[0].midi : 76, tail = over.length ? over.at(-1).midi : 76;
+      // A quick dip in the tune does not push the whole chord down.
+      const roof = Math.min(76, ...over.filter(n => n.at < c.at + TINY || n.len >= 1).map(n => n.midi));
+      const list = [];
+      for (let b = LOW; b <= 62; b++) {
+        if (b % 12 !== c.bass || b >= roof - 5) continue;
+        for (let t = b + 3; t < roof; t++) {
+          if (!c.pcs.includes(t % 12)) continue;
+          // Under a very low tune note there may be room for one inner bell only.
+          if (roof - b < 12) list.push({ b, t, a: t, top, tail, cost: solo(c, b, t, t, top) + 6 });
+          for (let a = t + 2; a < roof; a++) {
+            if (!c.pcs.includes(a % 12)) continue;
+            list.push({ b, t, a, top, tail, cost: solo(c, b, t, a, top) });
+          }
+        }
+      }
+      if (!list.length) throw new Error("no room to voice " + c.sym + " at beat " + c.at);
+      return list.sort((x, y) => x.cost - y.cost).slice(0, 28);
+    });
+    let paths = choices[0].map(v => ({ v, total: v.cost, back: null }));
+    for (let i = 1; i < choices.length; i++) {
+      paths = choices[i].map(v => {
+        let best = null;
+        for (const p of paths) {
+          const total = p.total + v.cost + move(p.v, v);
+          if (!best || total < best.total) best = { v, total, back: p };
+        }
+        return best;
+      });
+    }
+    let p = paths.reduce((x, y) => y.total < x.total ? y : x);
+    for (let i = chords.length - 1; i >= 0; i--, p = p.back) Object.assign(chords[i], { b: p.v.b, t: p.v.t, a: p.v.a, top: p.v.top, tail: p.v.tail });
+  }
+
+  // How good one spacing of a chord is, on its own.
+  function solo(c, b, t, a, top) {
+    const sound = [b, t, a, top].map(m => m % 12), count = pc => sound.filter(x => x === pc).length;
+    let cost = 0;
+    if (!count(c.third)) cost += 30;
+    if (count(c.third) > 1) cost += 5 * (count(c.third) - 1);
+    if (!count(c.root)) cost += 14;
+    if (!count(c.fifth)) cost += 2.5;
+    if (c.seventh !== undefined) cost += count(c.seventh) ? 9 * (count(c.seventh) - 1) : 12;
+    if (t - b < 7 && b < 55) cost += 4 + (7 - t + b);          // thirds low down turn to mud
+    if (t - b > 19) cost += 3;
+    if (a - t < 3 && a > t) cost += 3;
+    if (a - t > 12) cost += 4;
+    if (top - a > 12) cost += (top - a - 12) * 0.8;
+    if (top - a < 3) cost += 2.5;
+    // Never sound the note a suspended tune note is about to fall to.
+    for (const m of [b, t, a]) { const rub = (top - m) % 12; if (rub === 1 || rub === 11) cost += m > top - 3 ? 40 : 10; }
+    if (t < 53) cost += (53 - t) * 0.6;
+    if (b > 57) cost += (b - 57) * 0.7;
+    return cost;
+  }
+
+  // How well one spacing follows another.
+  function move(p, v) {
+    const from = [p.b, p.t, p.a, p.tail], to = [v.b, v.t, v.a, v.top];
+    let cost = (Math.abs(v.t - p.t) + Math.abs(v.a - p.a)) * 0.7 + Math.abs(v.b - p.b) * 0.22;
+    if (Math.abs(v.b - p.b) > 9) cost += 3;
+    if (v.t > p.a || v.a < p.t) cost += 3;
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+      const gap = (from[j] - from[i]) % 12;
+      if ((gap === 0 || gap === 7) && gap === (to[j] - to[i]) % 12 && from[i] !== to[i] && from[j] !== to[j]) cost += i === 0 && j === 3 ? 16 : 9;
+    }
+    return cost;
+  }
+
+  /* ---------- 3. ring ---------- */
+  function ringLine(line, score, song, strike) {
+    const tune = score.tune.filter(n => n.line === line.index);
+    const chords = score.chords.filter(c => c.line === line.index);
+    const { manner, loud } = line, { meter } = song, len = line.end - line.at;
+    const chordAt = b => chords.find(c => b >= c.at - TINY && b < c.end - TINY);
+    // Lines swell a little toward two thirds of the way and relax at the end.
+    const arc = b => { const x = (b - line.at) / len; return 0.93 + 0.11 * Math.sin(Math.PI * Math.min(1, Math.pow(x, 1.25))); };
+    const pulse = b => { const x = ((b % meter) + meter) % meter; return x < TINY ? 1.05 : Math.abs(x - meter / 2) < TINY ? 1.0 : Math.abs(x - Math.round(x)) < TINY ? 0.96 : 0.9; };
+    // Everything under the tune gives way to it.
+    const under = (at, m, vel, end, part) => strike({ at, midi: m, vel: vel * 0.76 * loud * arc(at), end, part });
+
+    for (const n of tune) {
+      const height = 1 + (n.midi - 74) * 0.004;
+      strike({ at: n.at, midi: n.midi, vel: 0.9 * loud * arc(n.at) * pulse(n.at) * height, end: n.end, part: "tune", let: manner === "peal" });
+      if (manner === "tutti" && n.len >= 0.5) under(n.at, n.midi - 12, 0.40, n.end, "double");
+    }
+
+    chords.forEach((c, i) => {
+      const block = (at, end, bass, inner) => {
+        if (bass) under(at, c.b, bass, end, "bass");
+        if (inner) { under(at, c.t, inner, end, "inner"); under(at, c.a, inner, end, "inner"); }
+      };
+      if (manner === "toll") {
+        if (i === 0 || c.bass !== chords[i - 1].bass) if (Math.abs(c.at % 2) < TINY || c.len >= 2) block(c.at, c.end, 0.5, 0);
+        if (c.len >= 2) under(c.at, c.t, 0.32, c.end, "inner");
+      } else if (manner === "duet") {
+        under(c.at, c.a, 0.42, c.end, "inner");
+        if (c.len >= meter / 2) under(c.at, c.t, 0.34, c.end, "inner");
+      } else if (manner === "peal") {
+        block(c.at, c.end, 0.42, 0.3);
+      } else if (manner === "chorale" || manner === "tutti") {
+        const big = manner === "tutti", every = meter === 6 ? 3 : meter === 3 ? 3 : 2;
+        for (let b = c.at; b < c.end - TINY; b += every) block(b, c.end, (b === c.at ? 0.62 : 0.4) * (big ? 1.08 : 1), (b === c.at ? 0.42 : 0.32) * (big ? 1.08 : 1));
+      }
+    });
+
+    if (manner === "flow") {
+      const step = meter === 6 ? 1 : 0.5, figure = meter === 6 ? ["b", "t", "a", "up", "a", "t"] : ["b", "t", "a", "up", "a", "t", "a", "up"];
+      for (const c of chords) {
+        const up = [c.root, c.fifth, c.third].map(pc => c.a + 1 + ((pc - c.a - 1) % 12 + 12) % 12).filter(m => m > c.a + 2 && m <= 74).sort((x, y) => x - y)[0] ?? c.t;
+        const bells = { ...c, up }, start = meter === 6 ? Math.round(((c.at % meter) + meter) % meter) : 0;
+        for (let k = 0, b = c.at; b < c.end - TINY; k++, b += step) {
+          const slot = k === 0 ? "b" : figure[(meter === 6 ? k + start : k) % figure.length];
+          under(b, bells[slot === "b" && k ? "t" : slot], slot === "b" ? 0.56 : 0.36 - 0.03 * (k % 2), c.end, slot === "b" ? "bass" : "inner");
+        }
+      }
+    }
+    if (manner === "waltz" || manner === "march") {
+      for (let b = Math.ceil(line.at - TINY); b < line.end - TINY; b++) {
+        const c = chordAt(b);
+        if (!c) continue;
+        const beat = ((b % meter) + meter) % meter, fresh = Math.abs(c.at - b) < TINY;
+        const down = manner === "waltz" ? beat === 0 : beat % 2 === 0;
+        if (down || fresh) {
+          // In a march the bass steps between the chord's root and fifth.
+          const low = c.bass === c.root && c.fifth !== undefined ? [c.b - 5, c.b + 7].find(m => m >= LOW && m <= 60 && m < c.t) : undefined;
+          const swap = manner === "march" && !fresh && beat % 4 === 2 && low !== undefined;
+          under(b, swap ? low : c.b, beat === 0 ? 0.6 : 0.5, Math.min(c.end, b + (manner === "march" ? 1.9 : meter)), "bass");
+        }
+        if (!down) {
+          under(b, c.t, 0.34, b + 0.8, "inner");
+          under(b, c.a, 0.36, b + 0.8, "inner");
+        }
+      }
+    }
+    // While the full choir holds a long note, high bells answer with the chord.
+    if (manner === "tutti") {
+      for (const n of tune) {
+        if (n.len < 2 - TINY && !(meter === 2 && n.len >= 1.5)) continue;
+        const step = meter === 6 ? 1 : 0.5;
+        for (let k = 0, b = n.at + (meter === 2 ? 0.5 : 1); b < n.end - TINY; k++, b += step) {
+          const c = chordAt(b);
+          let pool = [];
+          for (let m = Math.max(n.midi - 9, 70); m <= HIGH; m++) if (c.pcs.includes(m % 12) && m !== n.midi) pool.push(m);
+          if (pool.length > 4) pool = pool.slice(-4);
+          if (pool.length) under(b, pool[k % pool.length], 0.3, n.end, "echo");
+        }
+      }
+    }
+  }
+
+  /* ---------- 4 and 5. damp, then time ---------- */
+  function perform(song) {
+    const score = readSong(song);
+    voice(score);
+    const strikes = [];
+    score.lines.forEach((line, index) => ringLine({ ...line, index }, score, song, s => strikes.push({ ...s, line: index })));
+
+    // The last chord is rolled upward and left to ring.
+    const last = score.chords.at(-1), lastTune = score.tune.at(-1);
+    for (const s of strikes) if (s.at >= last.at - TINY && s.at < last.at + TINY) s.final = true;
+    for (let m = lastTune.midi + 3, k = 0; m <= HIGH && k < 2; m++) {
+      if (last.pcs.includes(m % 12)) strikes.push({ at: last.at, midi: m, vel: 0.36 * score.lines.at(-1).loud, end: last.end, part: "echo", line: last.line, final: true, k: ++k });
+    }
+
+    // One bell, one ringer: at any instant the tune wins, then the louder strike.
+    const rank = { tune: 0, bass: 1, double: 2, inner: 3, echo: 4 };
+    strikes.sort((x, y) => x.at - y.at || rank[x.part] - rank[y.part] || y.vel - x.vel);
+    const kept = [];
+    const recent = new Map();
+    for (const s of strikes) {
+      const was = recent.get(s.midi);
+      if (was && s.at - was.at < 0.05) { was.end = Math.max(was.end, s.end); continue; }
+      if (was && s.part !== "tune" && was.part === "tune" && s.at < was.end - TINY) continue;
+      kept.push(s);
+      recent.set(s.midi, s);
+    }
+
+    // A bell rings past its written length until something would clash with it: a
+    // neighbouring tune note a step away, or a chord it does not belong to.
+    const tune = kept.filter(s => s.part === "tune");
+    for (const s of kept) {
+      if (s.final) { s.stop = Infinity; continue; }
+      if (s.let) { s.stop = s.end + 4; continue; }
+      let stop = s.end;
+      if (s.part === "tune") {
+        const change = score.chords.find(c => c.at >= s.end - TINY && !c.pcs.includes(s.midi % 12));
+        const step = tune.find(n => n.at >= s.end - TINY && Math.abs(n.midi - s.midi) <= 2);
+        stop = Math.max(s.end, Math.min(change?.at ?? score.end, step?.at ?? score.end, s.end + song.meter));
+      }
+      s.stop = stop;
+    }
+
+    // Breathing: a little room after each line that has words, and a broadening
+    // into the last chord.
+    const bends = [...score.bends], per = 60 / song.tempo;
+    score.lines.forEach((line, i) => {
+      if (i === score.lines.length - 1 || line.manner === "peal") return;
+      const pause = line.words ? 0.16 / per : 0;
+      if (pause) bends.push({ from: line.end - 0.5, to: line.end, a: 0, b: 4 * pause });
+    });
+    bends.push({ from: Math.max(score.start, last.at - song.meter * (song.meter === 2 ? 2 : 1.25)), to: last.at, a: 0, b: 0.6 });
+    const seconds = beat => {
+      let t = beat - score.start;
+      for (const { from, to, a, b } of bends) {
+        const x = Math.min(beat, to) - from;
+        if (x > 0) t += a * x + (b - a) * x * x / (2 * (to - from));
+      }
+      return t * per;
+    };
+
+    const order = { bass: 0, double: 1, inner: 2, tune: 3, echo: 4 };
+    const notes = kept.map((s, i) => {
+      const roll = s.final ? (order[s.part] + (s.k || 0)) * 0.05 + (s.part === "inner" ? (s.midi - last.t ? 0.03 : 0) : 0) : 0;
+      const human = s.part === "tune" ? (wobble(i, 1) - 0.5) * 0.008 : (wobble(i, 1) - 0.35) * 0.014;
+      const at = Math.max(0, seconds(s.at) + roll + (s.final ? 0 : human));
+      const smear = s.part === "tune" ? 0.05 : 0.03;
+      return {
+        at, midi: s.midi, note: name(s.midi), part: s.part, line: s.line, beat: s.at,
+        vel: Math.min(1, s.vel * (0.97 + 0.06 * wobble(i, 2))),
+        written: seconds(s.end) - seconds(s.at),
+        damp: s.stop === Infinity ? 0 : Math.max(0.08, seconds(Math.min(s.stop, score.end)) + smear - at)
+      };
+    }).sort((x, y) => x.at - y.at);
+
+    // Whichever comes first: the ringer's hand, or the bell being struck again.
+    const ringing = new Map();
+    for (const n of notes) {
+      const was = ringing.get(n.midi);
+      if (was) was.damp = Math.min(was.damp || Infinity, n.at - was.at);
+      ringing.set(n.midi, n);
+    }
+    return {
+      notes, score,
+      lyrics: score.lines.map(l => ({ at: seconds(l.at), lyric: l.words })),
+      dur: seconds(score.end)
+    };
+  }
+
+  return { midi, name, chord, readSong, perform };
+})();
+</script>
+<script>
+"use strict";
+/* ---------- The pocket player ----------
+   The embed page's whole orchestra: the same foundry and arranger as the
+   concert page, with a scheduler just big enough for one carol at a time.
+   Pause is the audio clock itself — suspend() freezes every bell mid-ring. */
+const $ = id => document.getElementById(id);
+const RATE = HandbellFoundry.RATE;
+const pick = $("pick"), playBtn = $("play"), lyricEl = $("lyric"), noteEl = $("note"), fillEl = $("fill");
+
+SONGS.forEach((s, i) => {
+  const o = document.createElement("option");
+  o.value = i; o.textContent = s.title;
+  pick.appendChild(o);
+});
+
+/* Cast the 37 bells in a worker, the way the concert page does, so the page
+   never locks up while it works; fall back to casting here, a few at a time. */
+const cast = {}; let hallIR = null, ready = false;
+function takeCast(d) {
+  if (d.hall) hallIR = d.hall; else cast[d.midi] = d.buf;
+  if (!ready && hallIR && Object.keys(cast).length === HandbellFoundry.HIGH - HandbellFoundry.LOW + 1) {
+    ready = true; playBtn.disabled = false; playBtn.textContent = "Play";
+  }
+}
+function castHere() {
+  const jobs = [];
+  for (let m = HandbellFoundry.HIGH; m >= HandbellFoundry.LOW; m--)
+    jobs.push(() => takeCast({ midi: m, buf: HandbellFoundry.castHandbell(m, RATE) }));
+  jobs.push(() => takeCast({ hall: HandbellFoundry.placeHall(RATE) }));
+  const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 8); };
+  next();
+}
+try {
+  const job = `;for (let m = ${HandbellFoundry.HIGH}; m >= ${HandbellFoundry.LOW}; m--) { const buf = HandbellFoundry.castHandbell(m, ${RATE}); postMessage({ midi: m, buf }, [buf.buffer]); } const hall = HandbellFoundry.placeHall(${RATE}); postMessage({ hall }, hall.map(h => h.buffer));`;
+  const url = URL.createObjectURL(new Blob([document.scripts[0].textContent + job], { type: "text/javascript" }));
+  let worker;
+  try { worker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+  worker.onmessage = e => { takeCast(e.data); if (ready) worker.terminate(); };
+  worker.onerror = e => { e.preventDefault(); if (!ready) { worker.terminate(); castHere(); } };
+} catch { castHere(); }
+
+let ctx = null, master = null, buffers = {};
+function ensureCtx() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
+  master = ctx.createGain(); master.gain.value = 0.9;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -11; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.01; comp.release.value = 0.25;
+  master.connect(comp); comp.connect(ctx.destination);
+  const wet = ctx.createGain(); wet.gain.value = 0.3;
+  const hall = ctx.createConvolver(); hall.normalize = false;
+  const hb = ctx.createBuffer(hallIR.length, hallIR[0].length, RATE);
+  hallIR.forEach((c, k) => hb.copyToChannel(c, k));
+  hall.buffer = hb;
+  master.connect(hall); hall.connect(wet); wet.connect(comp);
+  for (let m = HandbellFoundry.LOW; m <= HandbellFoundry.HIGH; m++) {
+    const b = ctx.createBuffer(1, cast[m].length, RATE);
+    b.copyToChannel(cast[m], 0);
+    buffers[m] = b;
+  }
+}
+
+function ring(ev, when) {
+  const src = ctx.createBufferSource(); src.buffer = buffers[ev.midi];
+  const g = ctx.createGain(); g.gain.value = Math.min(1, ev.vel) * 0.9;
+  src.connect(g); g.connect(master);
+  if (ev.damp) {
+    const t = when + ev.damp;
+    g.gain.setValueAtTime(Math.min(1, ev.vel) * 0.9, Math.max(when, t - 0.03));
+    g.gain.linearRampToValueAtTime(0.0001, t + 0.05);
+    src.stop(t + 0.15);
+  }
+  src.start(when);
+}
+
+let score = null, origin = 0, booked = 0, lyricPos = 0, playing = false, timer = null, frame = null;
+const songTime = () => ctx.currentTime - origin;
+
+function book() {
+  const until = songTime() + 0.35;
+  while (booked < score.notes.length && score.notes[booked].at < until)
+    ring(score.notes[booked], origin + score.notes[booked].at), booked++;
+}
+function tick() {
+  const heard = songTime();
+  while (lyricPos < score.lyrics.length && score.lyrics[lyricPos].at <= heard) {
+    const line = score.lyrics[lyricPos++].lyric;
+    if (line) lyricEl.textContent = line;
+  }
+  const last = score.notes[Math.min(booked, score.notes.length - 1)];
+  if (last) noteEl.textContent = "Now ringing: " + last.note;
+  fillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, heard / score.dur))})`;
+  if (heard > score.dur + 2.4) return stop();
+  frame = requestAnimationFrame(tick);
+}
+function start() {
+  ensureCtx();
+  if (ctx.state === "suspended") ctx.resume();
+  score = Arranger.perform(SONGS[+pick.value]);
+  origin = ctx.currentTime + 0.15; booked = 0; lyricPos = 0;
+  lyricEl.textContent = "♪";
+  playing = true; playBtn.textContent = "Pause";
+  timer = setInterval(book, 110); book(); tick();
+}
+function stop() {
+  playing = false;
+  clearInterval(timer); cancelAnimationFrame(frame);
+  if (ctx && ctx.state === "running") ctx.close(), ctx = null, buffers = {};
+  playBtn.textContent = "Play";
+  fillEl.style.transform = "scaleX(0)";
+  noteEl.textContent = "";
+  lyricEl.textContent = "Thirty-seven handbells, cast in your browser. No recordings — pick a carol and press play.";
+}
+playBtn.addEventListener("click", () => {
+  if (!ready) return;
+  if (!playing) return start();
+  if (ctx.state === "running") { ctx.suspend(); playBtn.textContent = "Resume"; }
+  else { ctx.resume(); playBtn.textContent = "Pause"; }
+});
+pick.addEventListener("change", () => { if (playing) stop(); });
+</script>
+</body>
+</html>
